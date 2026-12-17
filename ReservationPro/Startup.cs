@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +29,15 @@ namespace ReservationPro
         // This method gets called by the runtime. Use this method to add services to the container.
         public void ConfigureServices(IServiceCollection services)
         {
-            services.AddControllersWithViews();
+            // SECURITY: validate the antiforgery token on every POST/PUT/DELETE.
+            // MVC does not do this by default; before this, only ChangePassword had
+            // a token and no action validated it (CSRF on user/role management).
+            services.AddControllersWithViews(options =>
+            {
+                options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+            });
+            // AJAX calls send the token in this header (see _Layout $.ajaxSetup)
+            services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
             // - - - - appDb connection - - - -
             // Add `AppDbContext` containing app logic and identity
             // `Add-Migration -Context AppDbContext initialAppDbContextMigration`
@@ -64,6 +73,9 @@ namespace ReservationPro
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 options.Lockout.AllowedForNewUsers = true;
+                // Bank-grade password minimum (existing passwords keep working until changed)
+                options.Password.RequiredLength = 8;
+                options.Password.RequiredUniqueChars = 4;
             }).AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders();
 
             //Authentication
@@ -86,19 +98,21 @@ namespace ReservationPro
                options.SlidingExpiration = true;
             });
 
-            // Session
-            services.AddSession(options =>
+            // Re-validate the auth cookie every 5 minutes so that locking a user,
+            // changing roles or changing a password ends their other sessions quickly
+            // (default is 30 minutes).
+            services.Configure<SecurityStampValidatorOptions>(options =>
             {
-                options.IdleTimeout = TimeSpan.FromMinutes(30);
-                options.Cookie.HttpOnly = true;
+                options.ValidationInterval = TimeSpan.FromMinutes(5);
             });
+
+            // (AddSession removed: session state was registered but never used,
+            // and UseSession was never called.)
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
-            app.UseAuthentication();
-
             // SECURITY: never show the developer exception page (stack traces,
             // connection info) outside Development.
             if (env.IsDevelopment())
@@ -108,10 +122,23 @@ namespace ReservationPro
             else
             {
                 app.UseExceptionHandler("/Home/Error");
+                app.UseHsts();
             }
+
+            // SECURITY: basic hardening headers on every response
+            app.Use(async (context, next) =>
+            {
+                var headers = context.Response.Headers;
+                headers["X-Content-Type-Options"] = "nosniff";
+                headers["X-Frame-Options"] = "SAMEORIGIN";
+                headers["Referrer-Policy"] = "same-origin";
+                headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+                await next();
+            });
             app.UseStaticFiles();
 
             app.UseRouting();
+            app.UseAuthentication();
             app.UseAuthorization();
 
             app.UseEndpoints(endpoints =>
