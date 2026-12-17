@@ -48,6 +48,8 @@ namespace ReservationPro.Controllers
         }
 
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult UnlockUser(string Id)
         {
             var us = db.Users.SingleOrDefault(x => x.Id == Id);
@@ -68,6 +70,8 @@ namespace ReservationPro.Controllers
             //RedirectToAction("ListUsers", "Administration");
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult lockUser(string Id)
         {
             var us = db.Users.SingleOrDefault(x => x.Id == Id);

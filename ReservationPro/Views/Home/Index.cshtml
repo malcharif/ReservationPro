@@ -1,28 +1,37 @@
-﻿
-@{
-    ViewData["Title"] = "Index";
+﻿@{
+    ViewData["Title"] = "الصفحة الرئيسية";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-    <div class="row " style="margin-top:30px">
-        <div class="col-md-12">
-
-            <div class="panel panel-primary" id="CompanyPanel">
-                <div class="panel-heading">
-                  أهلاً بكم في نظام الاستعلام عن قرارت الحجوزات الاحتياطية
-                </div>
-                <div class="panel-body">
-                    <div class="row">
-                           
-                     </div>
-                </div>
-                <div class="panel-footer">
-                  
-                </div>
-
-            </div>
+<div class="ds-home">
+    <div class="ds-home-hero">
+        <div>
+            <h1>أهلاً بكم في نظام الاستعلام عن قرارات الحجوزات الاحتياطية</h1>
+            <p>اختر نوع الاستعلام للبدء.</p>
         </div>
+        <img class="ds-home-bank" src="~/Content/logo.PNG" alt="Bank of Jordan - Syria" />
     </div>
 
-
-
+    <div class="ds-home-grid">
+        <a class="ds-home-tile" href='@Url.Action("SearchDecision", "Home")'>
+            <span class="ds-home-icon"><i class="fa fa-gavel"></i></span>
+            <b>بحث عن قرار حجز</b>
+            <small>برقم القرار أو تاريخه أو الجهة المصدرة</small>
+        </a>
+        <a class="ds-home-tile" href='@Url.Action("SearchPerson", "Home")'>
+            <span class="ds-home-icon"><i class="fa fa-user"></i></span>
+            <b>بحث عن شخصية طبيعية</b>
+            <small>بالاسم الكامل أو الرقم الوطني</small>
+        </a>
+        <a class="ds-home-tile" href='@Url.Action("SearchLegalPerson", "Home")'>
+            <span class="ds-home-icon"><i class="fa fa-building"></i></span>
+            <b>بحث عن شخصية اعتبارية</b>
+            <small>باسم الشركة أو الجهة</small>
+        </a>
+        <a class="ds-home-tile" href='@Url.Action("SearchMoney", "Home")'>
+            <span class="ds-home-icon"><i class="fa fa-money"></i></span>
+            <b>بحث عن مال محدد</b>
+            <small>عقار أو مركبة أو غيرها</small>
+        </a>
+    </div>
+</div>
