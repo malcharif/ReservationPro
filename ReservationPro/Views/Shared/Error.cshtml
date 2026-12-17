@@ -1,25 +1,63 @@
 ﻿@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    // standalone page: it must work even when the shared layout itself is what failed (for example the database is down)
+    Layout = null;
+    ViewData["Title"] = "خطأ";
 }
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>حدث خطأ - CustomerChecker®</title>
+    <link rel="icon" type="image/png" href="~/Content/darsoft/darsoft-mark.png" />
+    <link href="~/Scripts/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/Scripts/font-awesome/css/font-awesome.min.css" rel="stylesheet" />
+    <link href="~/Content/darsoft.css" rel="stylesheet" asp-append-version="true" />
+</head>
+<body class="ds-error-page">
+    <main class="ds-error-shell">
+        <header class="ds-error-brand">
+            <a href="https://www.darsoft.net" target="_blank" rel="noopener noreferrer" title="Darsoft - darsoft.net"><img src="~/Content/darsoft/darsoft-logo.png" alt="Darsoft" /></a>
+            <span dir="ltr">CustomerChecker®</span>
+        </header>
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+        <div class="ds-error ds-error-danger" dir="rtl" role="alert">
+            <div class="ds-error-head">
+                <div class="ds-error-icon"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i></div>
+                <div class="ds-error-headtext">
+                    <h1>حدث خطأ أثناء تنفيذ طلبك</h1>
+                    <p class="ds-error-summary">لم يكتمل الطلب بسبب خطأ غير متوقع في النظام.</p>
+                </div>
+            </div>
+            <div class="ds-error-body">
+                <section>
+                    <h2><i class="fa fa-check-circle" aria-hidden="true"></i> ماذا تفعل الآن؟</h2>
+                    <ol>
+                        <li>أعد المحاولة بعد لحظات.</li>
+                        <li>إذا تكرر الخطأ، أبلغ مدير النظام وأعطه رقم المرجع أدناه.</li>
+                    </ol>
+                </section>
+            </div>
+            <div class="ds-error-actions">
+                <a class="btn btn-primary" href="@Url.Action("Index", "Home")"><i class="fa fa-home"></i> الصفحة الرئيسية</a>
+                <button type="button" class="btn btn-default" onclick="history.back()"><i class="fa fa-arrow-right"></i> الرجوع للصفحة السابقة</button>
+                <button type="button" class="btn btn-default" onclick="location.reload()"><i class="fa fa-refresh"></i> إعادة المحاولة</button>
+            </div>
+            @if (Model?.ShowRequestId == true)
+            {
+                <div class="ds-error-ref">
+                    رقم المرجع (أعطه لمدير النظام عند الإبلاغ): <code dir="ltr">@Model.RequestId</code>
+                </div>
+            }
+        </div>
 
-@if (Model.ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
-    </p>
-}
-
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+        <footer class="ds-error-footer">
+            <span dir="ltr">CustomerChecker®</span><br />
+            <span dir="ltr">Copyright ©@(DateTime.Now.Year). All Rights Reserved By <a href="https://www.darsoft.net" target="_blank" rel="noopener noreferrer">www.darsoft.net</a></span>
+        </footer>
+    </main>
+</body>
+</html>

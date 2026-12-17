@@ -89,12 +89,12 @@
                                                 <a href="#" class="btn btn-primary"
                                                    onclick="confirmDelete('@user.Id', false)">لا</a>
                                             </span>
-                                            <a asp-controller="Administration" asp-action="UnlockUser"
-                                               asp-route-id="@user.Id" class="btn btn-primary">تفعيل</a>
+                                            <button type="submit" formaction="@Url.Action("UnlockUser", "Administration", new { id = user.Id })"
+                                                    class="btn btn-primary">تفعيل</button>
 
 
-                                            <a asp-controller="Administration" asp-action="lockUser"
-                                               asp-route-id="@user.Id" class="btn btn-danger">إيقاف</a>
+                                            <button type="submit" formaction="@Url.Action("lockUser", "Administration", new { id = user.Id })"
+                                                    class="btn btn-danger">إيقاف</button>
 
                                             <span id="deleteSpan_@user.Id">
                                                 <a href="#" class="btn btn-danger"
