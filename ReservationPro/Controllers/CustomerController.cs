@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -67,8 +67,17 @@ namespace ReservationPro.Controllers
         }
 
         [HttpPost]
+        [RequestSizeLimit(512L * 1024 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 512L * 1024 * 1024)]
         public IActionResult AddNewCustomers(List<IFormFile> customersCSVFiles)
         {
+            customersCSVFiles = (customersCSVFiles ?? new List<IFormFile>())
+                .Where(f => f != null && f.Length > 0 && (System.IO.Path.GetExtension(f.FileName ?? "").Equals(".csv", StringComparison.OrdinalIgnoreCase) || System.IO.Path.GetExtension(f.FileName ?? "").Equals(".txt", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (customersCSVFiles.Count == 0)
+            {
+                return RedirectToAction(nameof(AddNewCustomers));
+            }
             // Parser
             var parser = new SKBCustomerParser(_logger, appDb, dataDb, _configuration);
             var customersAddedCount = parser.Parse(customersCSVFiles);

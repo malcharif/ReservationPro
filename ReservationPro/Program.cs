@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -26,7 +26,14 @@ namespace ReservationPro
                     //webBuilder.UseUrls("http://*:5007"); // FOR RUNNING RELEASE WHEN ALREADY PUBLISHED https://stackoverflow.com/a/38755634/10830091 + https://stackoverflow.com/a/56109687/10830091 + 
                 }).ConfigureServices(services =>
                 {
+                    // a failing background job must never stop the web application
+                    services.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
                     services.AddHostedService<ParserTimedHostedService>();
+                    // admin jobs (decision file upload, scan all files, full re-match)
+                    services.AddSingleton<DecisionJobQueue>();
+                    services.AddHostedService<DecisionJobService>();
+                    // fills normalized search columns for rows imported before Dec 2026
+                    services.AddHostedService<ReservationPro.Search.SearchIndexBackfillService>();
                 });
     }
 }

@@ -1,0 +1,178 @@
+@model ReservationPro.Controllers.DecisionImportController.IndexViewModel
+@using ReservationPro.Parser
+@using ReservationPro.Matching
+@using ReservationPro.Search
+@{
+    ViewData["Title"] = "إدارة ملفات القرارات";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var anyRunning = Model.Jobs.Any(j => j.State == DecisionJobState.Running || j.State == DecisionJobState.Queued) || CustomerMatchingService.IsRunning;
+    Func<DateTimeOffset?, string> fmt = d => d.HasValue ? d.Value.ToLocalTime().ToString("yyyy/MM/dd HH:mm:ss") : "-";
+    var dl = DecisionDownloader.Status;
+    var match = CustomerMatchingService.LastRun;
+}
+@if (anyRunning)
+{
+    <meta http-equiv="refresh" content="5" />
+}
+
+<div dir="rtl" style="margin-top:20px">
+    <a href='@Url.Action("GeneralPage", "Home")'><b><u>عودة الى القائمة الرئيسية</u></b></a>
+
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-success" style="margin-top:15px">@TempData["Message"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger" style="margin-top:15px">@TempData["Error"]</div>
+    }
+    @if (Model.StatsError != null)
+    {
+        <div class="alert alert-warning" style="margin-top:15px">
+            تعذر قراءة الإحصائيات من قاعدة البيانات. تأكد من تطبيق تحديث قاعدة البيانات (Dec 2026).<br />
+            <small>@Model.StatsError</small>
+        </div>
+    }
+
+    <div class="row" style="margin-top:15px">
+        <div class="col-md-6">
+            <div class="panel panel-primary">
+                <div class="panel-heading">رفع ملف قرارات جديد</div>
+                <div class="panel-body">
+                    <form asp-action="Upload" asp-controller="DecisionImport" method="post" enctype="multipart/form-data">
+                        <p>يُقرأ الملف ويُضاف فقط ما ليس موجوداً في النظام: القرارات الجديدة، والأشخاص أو الشركات الجديدة داخل قرارات موجودة. ثم تتم المطابقة مع عملاء البنك تلقائياً.</p>
+                        <input type="file" name="decisionsFile" accept=".txt,.json" class="form-control" required />
+                        <div class="checkbox">
+                            <label><input type="checkbox" name="force" value="true" /> إعادة قراءة الملف حتى لو سبق إدخاله (لا يُكرر أي قرار)</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary">رفع وقراءة الملف</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="panel panel-default">
+                <div class="panel-heading">أدوات</div>
+                <div class="panel-body">
+                    <form asp-action="ScanAll" asp-controller="DecisionImport" method="post" style="display:inline-block; margin-left:10px">
+                        <button type="submit" class="btn btn-default" title="downloaded + manual + backup + المجلدات الإضافية">فحص كل ملفات القرارات الموجودة على الخادم</button>
+                    </form>
+                    <form asp-action="ScanAll" asp-controller="DecisionImport" method="post" style="display:inline-block; margin-left:10px">
+                        <input type="hidden" name="force" value="true" />
+                        <button type="submit" class="btn btn-default" title="يقرأ حتى الملفات المسجلة كمُدخلة، ويضيف الناقص فقط">إعادة فحص الكل بالكامل</button>
+                    </form>
+                    <form asp-action="Rematch" asp-controller="DecisionImport" method="post" style="display:inline-block">
+                        <button type="submit" class="btn btn-warning">إعادة مطابقة كل العملاء مع كل القرارات</button>
+                    </form>
+                    <p style="margin-top:10px"><small class="text-muted">كل العمليات آمنة للتكرار: لا يتم إدخال أي قرار أو مطابقة مرتين.</small></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="panel panel-info">
+                <div class="panel-heading">الحالة</div>
+                <table class="table table-condensed">
+                    <tr><td>عدد القرارات في النظام</td><td>@Model.DecisionsCount</td></tr>
+                    <tr><td>أشخاص بانتظار المطابقة</td><td>@Model.PendingPersons</td></tr>
+                    <tr><td>عملاء البنك (جدد بانتظار المطابقة)</td><td>@Model.CustomersCount (@Model.PendingCustomers)</td></tr>
+                    <tr><td>عملاء ظهروا في ملف المطابقة</td><td>@Model.MatchedCustomersCount</td></tr>
+                    <tr><td>آخر تحميل من المنظومة الوطنية</td><td>@fmt(dl.LastAttempt) — @(dl.LastResult ?? "-") @(dl.LastWindow != null ? "(" + dl.LastWindow + ")" : "")</td></tr>
+                    @if (!string.IsNullOrEmpty(dl.LastError))
+                    {
+                        <tr class="danger"><td>خطأ التحميل (@dl.ConsecutiveFailures مرة متتالية)</td><td><small>@dl.LastError</small></td></tr>
+                    }
+                    <tr><td>آخر دورة آلية</td><td>@fmt(ParserTimedHostedService.LastCycleFinished) <small>@ParserTimedHostedService.LastCycleSummary</small></td></tr>
+                    <tr>
+                        <td>آخر مطابقة</td>
+                        <td>
+                            @if (CustomerMatchingService.IsRunning)
+                            {
+                                <b>قيد التنفيذ...</b>
+                            }
+                            else if (match != null)
+                            {
+                                @fmt(CustomerMatchingService.LastRunAt) <small>— مطابقات جديدة: @match.NewMatches، أشخاص: @match.PersonsChecked، @match.Duration.TotalSeconds.ToString("0") ثانية @(match.Error != null ? " — خطأ: " + match.Error : "")</small>
+                            }
+                            else
+                            {
+                                <span>-</span>
+                            }
+                        </td>
+                    </tr>
+                    <tr><td>فهرسة البحث</td><td>@SearchIndexBackfillService.Status <small>(@SearchIndexBackfillService.Indexed)</small></td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel panel-primary">
+        <div class="panel-heading">العمليات الأخيرة</div>
+        <table class="table table-striped table-condensed">
+            <tr><th>#</th><th>العملية</th><th>الحالة</th><th>الملفات</th><th>قرارات جديدة</th><th>تفاصيل جديدة لقرارات موجودة</th><th>قرارات موجودة سابقاً</th><th>مطابقات جديدة</th><th>بدأت</th><th>ملاحظة</th></tr>
+            @foreach (var j in Model.Jobs)
+            {
+                <tr class="@(j.State == DecisionJobState.Failed ? "danger" : j.State == DecisionJobState.Running ? "info" : "")">
+                    <td><a href='@Url.Action("Index", new { job = j.Id })'>@j.Id</a></td>
+                    <td>@j.Title</td>
+                    <td>@j.StateArabic</td>
+                    <td>@j.FilesDone / @j.FilesTotal</td>
+                    <td>@j.Inserted</td>
+                    <td>@j.AddedDetails</td>
+                    <td>@j.SkippedExisting</td>
+                    <td>@(j.Match?.NewMatches.ToString() ?? "-")</td>
+                    <td>@fmt(j.Started)</td>
+                    <td><small>@j.Message</small></td>
+                </tr>
+            }
+            @if (!Model.Jobs.Any())
+            {
+                <tr><td colspan="10">لا توجد عمليات منذ آخر تشغيل للتطبيق.</td></tr>
+            }
+        </table>
+    </div>
+
+    @if (Model.SelectedJob != null && Model.SelectedJob.Results.Any())
+    {
+        <div class="panel panel-default">
+            <div class="panel-heading">تفاصيل العملية #@Model.SelectedJob.Id</div>
+            <table class="table table-striped table-condensed">
+                <tr><th>الملف</th><th>النتيجة</th><th>قرارات في الملف</th><th>جديدة</th><th>موجودة</th><th>تفاصيل مضافة</th><th>المدة</th><th>خطأ</th></tr>
+                @foreach (var r in Model.SelectedJob.Results.ToList().OrderByDescending(r => r.Status == ImportStatus.Imported).ThenBy(r => r.Status))
+                {
+                    <tr class="@(r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid || r.Status == ImportStatus.GaveUp ? "danger" : "")">
+                        <td><small>@r.FileName</small></td>
+                        <td>@r.StatusArabic</td>
+                        <td>@r.Parsed</td>
+                        <td>@r.Inserted</td>
+                        <td>@r.SkippedExisting</td>
+                        <td>@r.AddedDetails</td>
+                        <td>@r.Duration.TotalSeconds.ToString("0.0") ث</td>
+                        <td><small>@r.Error</small></td>
+                    </tr>
+                }
+            </table>
+        </div>
+    }
+
+    <div class="panel panel-default">
+        <div class="panel-heading">سجل الملفات المقروءة (آخر 40)</div>
+        <table class="table table-striped table-condensed">
+            <tr><th>الملف</th><th>المصدر</th><th>ناجح</th><th>قرارات</th><th>جديدة</th><th>موجودة</th><th>تفاصيل مضافة</th><th>محاولات</th><th>انتهى</th><th>خطأ</th></tr>
+            @foreach (var l in Model.Logs)
+            {
+                <tr class="@(l.IsParsingSuccessful ? "" : "warning")">
+                    <td><small>@l.FileName</small></td>
+                    <td><small>@l.Source</small></td>
+                    <td>@(l.IsParsingSuccessful ? "✓" : "✗")</td>
+                    <td>@l.EntitiesParsedCount</td>
+                    <td>@l.EntitiesInsertedCount</td>
+                    <td>@l.SkippedExistingCount</td>
+                    <td>@l.AddedDetailsCount</td>
+                    <td>@l.ImportAttempts</td>
+                    <td><small>@fmt(l.FinishedParsingDate)</small></td>
+                    <td><small>@l.LastError</small></td>
+                </tr>
+            }
+        </table>
+    </div>
+</div>

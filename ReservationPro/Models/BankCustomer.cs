@@ -140,6 +140,24 @@ namespace ReservationPro.Models
         [Optional]
         public Guid? MatchingOperationGUID { get; set; } 
 
+        // - - - Match explanation (CSV writing only, Dec 2026) - - -
+        [NotMapped]
+        [Optional]
+        [Name("درجة الثقة")]
+        public int? MatchScore { get; set; }
+        [NotMapped]
+        [Optional]
+        [Name("سبب المطابقة")]
+        public string MatchReason { get; set; }
+        [NotMapped]
+        [Optional]
+        [Name("الاسم في القرار")]
+        public string MatchedDecisionName { get; set; }
+        [NotMapped]
+        [Optional]
+        [Name("أرقام القرارات")]
+        public string MatchedDecisionNumbers { get; set; }
+
         // - - - FuzzyMatching/FuzzySearch - - -
         [Ignore]
         public bool FuzzyMatched { get; set; }

@@ -51,5 +51,18 @@ namespace ReservationPro.Models
         public bool? MatchedBirthPlace { get; set; }
         public bool? MatchedFatherName { get; set; }
         public bool? MatchedMotherName { get; set; }
+
+        // - - - Match explanation (filled by the in-app matcher, shown in the matching file) - - -
+        /// Name / number as written in the decision that caused the match
+        [MaxLength(400)]
+        public string MatchedDecisionName { get; set; }
+        /// Decision numbers in which the matched person/company appears
+        [MaxLength(1000)]
+        public string MatchedDecisionNumbers { get; set; }
+        /// Human readable reason, e.g. "الاسم الأول + الكنية + اسم الأب"
+        [MaxLength(400)]
+        public string MatchReason { get; set; }
+        /// 0-100 confidence (100 = identity number / exact full name)
+        public int? MatchScore { get; set; }
     }
 }

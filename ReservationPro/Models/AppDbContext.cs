@@ -20,6 +20,10 @@ namespace ReservationPro.Models
         {
             base.OnModelCreating(modelBuilder);
 
+            // - - - PERFORMANCE indexes - - -
+            modelBuilder.Entity<BankCustomer>().HasIndex(c => c.FuzzyMatched).HasFilter("[FuzzyMatched] = 0").HasDatabaseName("IX_BankCustomers_NotMatched");
+            modelBuilder.Entity<ExecutedDecision>().HasIndex(d => d.ProvisionallySeizedEntityOriginalId);
+
             // seed city data
             modelBuilder.Entity<CityTbl>().HasData(
                 new CityTbl

@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ReservationPro.Models;
 
+#nullable disable
+
 namespace ReservationPro.Migrations.DataDb
 {
     [DbContext(typeof(DataDbContext))]
@@ -15,66 +17,84 @@ namespace ReservationPro.Migrations.DataDb
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("Relational:MaxIdentifierLength", 128)
-                .HasAnnotation("ProductVersion", "5.0.3")
-                .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                .HasAnnotation("ProductVersion", "10.0.16")
+                .HasAnnotation("Proxies:ChangeTracking", false)
+                .HasAnnotation("Proxies:CheckEquality", false)
+                .HasAnnotation("Proxies:LazyLoading", true)
+                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+
+            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
             modelBuilder.Entity("ReservationPro.Models.Archive", b =>
                 {
-                    b.Property<int?>("ArchiveId")
+                    b.Property<int>("ArchiveId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ArchiveId"));
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("name");
 
                     b.Property<string>("Note")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("note");
 
                     b.Property<int?>("OriginalArchiveId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("ArchiveId");
 
                     b.ToTable("Archives");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "archive");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Area", b =>
                 {
-                    b.Property<int?>("AreaId")
+                    b.Property<int>("AreaId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AreaId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<int?>("CityId")
                         .HasColumnType("int");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("OriginalAreaId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("AreaId");
 
                     b.HasIndex("CityId");
 
                     b.ToTable("Area");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "area");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.CautionRequesterDecisionRelatedForCautionRequesterDecisionElement", b =>
                 {
-                    b.Property<int?>("CautionRequesterDecisionRelatedForCautionRequesterDecisionElementId")
+                    b.Property<int>("CautionRequesterDecisionRelatedForCautionRequesterDecisionElementId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CautionRequesterDecisionRelatedForCautionRequesterDecisionElementId"));
 
                     b.Property<int?>("OriginalCautionRequesterDecisionRelatedForCautionRequesterDecisionElementId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<int?>("ProvisionallySeizedEntityId")
                         .HasColumnType("int");
@@ -84,142 +104,176 @@ namespace ReservationPro.Migrations.DataDb
                     b.HasIndex("ProvisionallySeizedEntityId");
 
                     b.ToTable("CautionRequesterDecisionRelatedForCautionRequesterDecisionElement");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "cautionSequesterDecisionRelatedsForCautionSequesterDecision");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Characterization", b =>
                 {
-                    b.Property<int?>("CharacterizationId")
+                    b.Property<int>("CharacterizationId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CharacterizationId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("EntityMapId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalCharacterizationId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("CharacterizationId");
 
                     b.HasIndex("EntityMapId");
 
                     b.ToTable("Characterizations");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "characterization");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.City", b =>
                 {
-                    b.Property<int?>("CityId")
+                    b.Property<int>("CityId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CityId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("EntityMapId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalCityId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("CityId");
 
                     b.HasIndex("EntityMapId");
 
                     b.ToTable("Cities");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "city");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.CompanyType", b =>
                 {
-                    b.Property<int?>("CompanyTypeId")
+                    b.Property<int>("CompanyTypeId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CompanyTypeId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("OriginalCompanyTypeId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("CompanyTypeId");
 
                     b.ToTable("CompanyType");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "companyType");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Currency", b =>
                 {
-                    b.Property<int?>("CurrencyId")
+                    b.Property<int>("CurrencyId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CurrencyId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("EntityMapId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalCurrencyId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("CurrencyId");
 
                     b.HasIndex("EntityMapId");
 
                     b.ToTable("Currency");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "curncy");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.DecisionType", b =>
                 {
-                    b.Property<int?>("DecisionTypeId")
+                    b.Property<int>("DecisionTypeId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DecisionTypeId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("EntityMapId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalDecisionTypeId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("DecisionTypeId");
 
                     b.HasIndex("EntityMapId");
 
                     b.ToTable("DecisionType");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "decisionType");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.DesisionSequesterDetailsElement", b =>
                 {
-                    b.Property<int?>("DesisionSequesterDetailsElementId")
+                    b.Property<int>("DesisionSequesterDetailsElementId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DesisionSequesterDetailsElementId"));
 
                     b.Property<double?>("Amount")
-                        .HasColumnType("float");
+                        .HasColumnType("float")
+                        .HasJsonPropertyName("amount");
 
                     b.Property<int?>("CharacterizationId")
                         .HasColumnType("int");
@@ -228,13 +282,16 @@ namespace ReservationPro.Migrations.DataDb
                         .HasColumnType("int");
 
                     b.Property<bool?>("IsMovablesAndImmovables")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasJsonPropertyName("movables_and_immovables");
 
                     b.Property<int?>("Order")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("order");
 
                     b.Property<int?>("OriginalDesisionSequesterDetailsElementId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<int?>("ProvisionallySeizedEntityId")
                         .HasColumnType("int");
@@ -248,22 +305,28 @@ namespace ReservationPro.Migrations.DataDb
 
                     b.HasIndex("CurrencyId");
 
+                    b.HasIndex("OriginalDesisionSequesterDetailsElementId");
+
                     b.HasIndex("ProvisionallySeizedEntityId");
 
                     b.HasIndex("RequesterDetailId");
 
                     b.ToTable("DesisionSequesterDetailsElements");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "desisionSequesterDetails");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.DeterminedMoney", b =>
                 {
-                    b.Property<int?>("DeterminedMoneyId")
+                    b.Property<int>("DeterminedMoneyId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DeterminedMoneyId"));
 
                     b.Property<int?>("OriginalDeterminedMoneyId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<int?>("RealEstateId")
                         .HasColumnType("int");
@@ -278,20 +341,24 @@ namespace ReservationPro.Migrations.DataDb
                     b.HasIndex("VehicleId");
 
                     b.ToTable("DeterminedMoney");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "determinedMoney");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.DeterminedMoneyPerson", b =>
                 {
-                    b.Property<int?>("DeterminedMoneyPersonId")
+                    b.Property<int>("DeterminedMoneyPersonId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DeterminedMoneyPersonId"));
 
                     b.Property<int?>("DeterminedMoneyId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalDeterminedMoneyPersonId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<int?>("PersonId")
                         .HasColumnType("int");
@@ -303,97 +370,122 @@ namespace ReservationPro.Migrations.DataDb
                     b.HasIndex("PersonId");
 
                     b.ToTable("DeterminedMoneyPerson");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "determinedMoneyPerson");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.EntityMap", b =>
                 {
                     b.Property<int>("EntityMapId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EntityMapId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabic_name");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("english_name");
 
                     b.Property<string>("OriginalEntityMapId")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("EntityMapId");
 
                     b.ToTable("EntityMaps");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "entityMap");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.IssuerSide", b =>
                 {
-                    b.Property<int?>("IssuerSideId")
+                    b.Property<int>("IssuerSideId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IssuerSideId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<bool?>("IsOwner")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasJsonPropertyName("isOwner");
 
                     b.Property<int?>("IssuerSideTypeId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalIssuerSideId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("IssuerSideId");
 
                     b.HasIndex("IssuerSideTypeId");
 
                     b.ToTable("IssuerSides");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "issuerside");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.IssuerSideType", b =>
                 {
-                    b.Property<int?>("IssuerSideTypeId")
+                    b.Property<int>("IssuerSideTypeId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IssuerSideTypeId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("OriginalIssuerSideTypeId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("IssuerSideTypeId");
 
                     b.ToTable("IssuerSideType");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "issuarSideType");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.LegalPerson", b =>
                 {
-                    b.Property<int?>("LegalPersonId")
+                    b.Property<int>("LegalPersonId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LegalPersonId"));
 
                     b.Property<int?>("AreaId")
                         .HasColumnType("int");
 
                     b.Property<string>("CompanyAddress")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("companyAddress");
 
                     b.Property<string>("CompanyRecord")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("companyRecord");
 
                     b.Property<DateTimeOffset?>("CompanyRecordDate")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("companyRecordDate");
 
                     b.Property<int?>("CompanyTypeId")
                         .HasColumnType("int");
@@ -408,10 +500,23 @@ namespace ReservationPro.Migrations.DataDb
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("name");
 
                     b.Property<int?>("OriginalLegalPersonId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
+
+                    b.Property<byte?>("SearchIndexVersion")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("SearchName")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("SearchNameCompact")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
 
                     b.HasKey("LegalPersonId");
 
@@ -419,57 +524,78 @@ namespace ReservationPro.Migrations.DataDb
 
                     b.HasIndex("CompanyTypeId");
 
+                    b.HasIndex("FuzzyMatched")
+                        .HasDatabaseName("IX_LegalPeople_NotMatched")
+                        .HasFilter("[FuzzyMatched] = 0");
+
+                    b.HasIndex("SearchNameCompact");
+
                     b.ToTable("LegalPeople");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "legalPerson");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.MarkType", b =>
                 {
-                    b.Property<int?>("MarkTypeId")
+                    b.Property<int>("MarkTypeId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MarkTypeId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("OriginalMarkTypeId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("MarkTypeId");
 
                     b.ToTable("MarkType");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "markType");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Nationality", b =>
                 {
-                    b.Property<int?>("NationalityId")
+                    b.Property<int>("NationalityId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("NationalityId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("OriginalNationalityId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("NationalityId");
 
                     b.ToTable("Nationalities");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "nationality");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Passport", b =>
                 {
-                    b.Property<int?>("PassportId")
+                    b.Property<int>("PassportId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PassportId"));
 
                     b.Property<DateTime?>("FuzzyMatchDate")
                         .HasColumnType("datetime2");
@@ -481,69 +607,96 @@ namespace ReservationPro.Migrations.DataDb
                         .HasColumnType("bit");
 
                     b.Property<int?>("OriginalPassportId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<DateTimeOffset?>("PassportBdate")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("passportBdate");
 
                     b.Property<DateTimeOffset?>("PassportEdate")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("passportEdate");
 
                     b.Property<string>("PassportNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("passportNumber");
 
                     b.Property<DateTimeOffset?>("PassportRdate")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("passportRdate");
 
                     b.Property<string>("PassportSide")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("passportSide");
 
                     b.Property<int?>("PersonId")
                         .HasColumnType("int");
 
                     b.HasKey("PassportId");
 
+                    b.HasIndex("FuzzyMatched")
+                        .HasDatabaseName("IX_Passports_NotMatched")
+                        .HasFilter("[FuzzyMatched] = 0");
+
                     b.HasIndex("PersonId");
 
                     b.ToTable("Passports");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "passports");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Person", b =>
                 {
-                    b.Property<int?>("PersonId")
+                    b.Property<int>("PersonId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PersonId"));
 
                     b.Property<string>("Address")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("address");
 
                     b.Property<int?>("AreaId")
                         .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("BirthDate")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("birthDate");
 
                     b.Property<string>("BirthPlace")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("birthPlace");
 
                     b.Property<string>("Comment")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("comment");
 
                     b.Property<string>("Employer")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("employer");
 
                     b.Property<string>("Entry")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("entry");
 
                     b.Property<string>("FamilyNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("familyNumber");
 
                     b.Property<string>("FatherName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("fatherName");
+
+                    b.Property<string>("FirstLastName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("nvarchar(max)")
+                        .HasComputedColumnSql("CONCAT_WS(Space(1), FirstName, LastName)", true);
 
                     b.Property<string>("FirstName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("firstName");
 
                     b.Property<string>("FullName")
                         .ValueGeneratedOnAddOrUpdate()
@@ -560,56 +713,110 @@ namespace ReservationPro.Migrations.DataDb
                         .HasColumnType("bit");
 
                     b.Property<bool?>("Gender")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasJsonPropertyName("gender");
 
                     b.Property<string>("IdentityNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("identityNo");
 
                     b.Property<bool?>("IsSyrianOrPalestinianOrOther")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasJsonPropertyName("syrOrPalestOrOther");
 
                     b.Property<string>("LastName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("lastName");
 
                     b.Property<bool?>("MaritalStatus")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasJsonPropertyName("maretalStatus");
 
                     b.Property<string>("MotherName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("motherName");
 
                     b.Property<string>("NationalNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("nationalNo");
 
                     b.Property<int?>("NationalityId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalPersonId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
+
+                    b.Property<string>("SearchFatherName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SearchFirstName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SearchFullName")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("SearchFullNameCompact")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<byte?>("SearchIndexVersion")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("SearchLastName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SearchMotherName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SearchNationalNumber")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("TemporaryCardNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("temporaryCardNo");
 
                     b.HasKey("PersonId");
 
                     b.HasIndex("AreaId");
 
+                    b.HasIndex("FuzzyMatched")
+                        .HasDatabaseName("IX_Person_NotMatched")
+                        .HasFilter("[FuzzyMatched] = 0");
+
                     b.HasIndex("NationalityId");
 
+                    b.HasIndex("OriginalPersonId");
+
+                    b.HasIndex("SearchFullNameCompact");
+
+                    b.HasIndex("SearchNationalNumber");
+
                     b.ToTable("Person");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "person");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.PersonLegalPerson", b =>
                 {
-                    b.Property<int?>("PersonLegalPersonId")
+                    b.Property<int>("PersonLegalPersonId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PersonLegalPersonId"));
 
                     b.Property<int?>("LegalPersonId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalPersonLegalPersonId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<int?>("PersonId")
                         .HasColumnType("int");
@@ -621,47 +828,59 @@ namespace ReservationPro.Migrations.DataDb
                     b.HasIndex("PersonId");
 
                     b.ToTable("PersonLegalPersons");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "personLegalPerson");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.ProvisionallySeizedEntity", b =>
                 {
-                    b.Property<int?>("ProvisionallySeizedEntityId")
+                    b.Property<int>("ProvisionallySeizedEntityId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ProvisionallySeizedEntityId"));
 
                     b.Property<int?>("ArchiveId")
                         .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("BasicDecisionDate")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("basicDecisionDate");
 
                     b.Property<string>("BasicDecisionNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("basicDecisionNumber");
 
                     b.Property<DateTimeOffset?>("CancelDate")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("cancelDate");
 
                     b.Property<DateTimeOffset?>("Date")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("date");
 
                     b.Property<int?>("DecisionTypeId")
                         .HasColumnType("int");
 
                     b.Property<string>("FolderNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("folderNo");
 
                     b.Property<DateTimeOffset?>("InsertDate")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("datetimeoffset")
+                        .HasJsonPropertyName("insertDate");
 
                     b.Property<bool?>("IsCompleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasJsonPropertyName("isCompleted");
 
                     b.Property<bool?>("IsDone")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasJsonPropertyName("isDone");
 
                     b.Property<bool?>("IsRelatedDecision")
-                        .HasColumnType("bit");
+                        .HasColumnType("bit")
+                        .HasJsonPropertyName("isRelatedDecision");
 
                     b.Property<int?>("IssuerSideId")
                         .HasColumnType("int");
@@ -670,16 +889,26 @@ namespace ReservationPro.Migrations.DataDb
                         .HasColumnType("int");
 
                     b.Property<string>("Number")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("number");
 
                     b.Property<int?>("ParentId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("parentId");
 
                     b.Property<int?>("ProvisionallySeizedEntityOriginalId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<int?>("RequestedSideId")
                         .HasColumnType("int");
+
+                    b.Property<byte?>("SearchIndexVersion")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("SearchNumbers")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
 
                     b.HasKey("ProvisionallySeizedEntityId");
 
@@ -691,26 +920,34 @@ namespace ReservationPro.Migrations.DataDb
 
                     b.HasIndex("MarkTypeId");
 
+                    b.HasIndex("ProvisionallySeizedEntityOriginalId");
+
                     b.HasIndex("RequestedSideId");
+
+                    b.HasIndex("SearchNumbers");
 
                     b.ToTable("provisionallySeizedEntities");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.RealEstate", b =>
                 {
-                    b.Property<int?>("RealEstateId")
+                    b.Property<int>("RealEstateId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
-
-                    b.Property<string>("Equity")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int?>("OriginalRealEstateId")
                         .HasColumnType("int");
 
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RealEstateId"));
+
+                    b.Property<string>("Equity")
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("equity");
+
+                    b.Property<int?>("OriginalRealEstateId")
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
+
                     b.Property<string>("RealEstateNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("realEstateNo");
 
                     b.Property<int?>("RegionId")
                         .HasColumnType("int");
@@ -720,49 +957,61 @@ namespace ReservationPro.Migrations.DataDb
                     b.HasIndex("RegionId");
 
                     b.ToTable("RealEstates");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "realEstate");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Region", b =>
                 {
-                    b.Property<int?>("RegionId")
+                    b.Property<int>("RegionId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RegionId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<int?>("CityId")
                         .HasColumnType("int");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("OriginalRegionId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("RegionId");
 
                     b.HasIndex("CityId");
 
                     b.ToTable("Regions");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "region");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.RequestedSide", b =>
                 {
-                    b.Property<int?>("RequestedSideId")
+                    b.Property<int>("RequestedSideId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RequestedSideId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("OriginalRequestedSideId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<int?>("SideTypeId")
                         .HasColumnType("int");
@@ -772,20 +1021,24 @@ namespace ReservationPro.Migrations.DataDb
                     b.HasIndex("SideTypeId");
 
                     b.ToTable("RequestedSide");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "requestedSide");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.RequesterDetail", b =>
                 {
-                    b.Property<int?>("RequesterDetailId")
+                    b.Property<int>("RequesterDetailId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RequesterDetailId"));
 
                     b.Property<int?>("DeterminedMoneyPersonId")
                         .HasColumnType("int");
 
                     b.Property<int?>("OriginalRequesterDetailId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<int?>("PersonId")
                         .HasColumnType("int");
@@ -802,14 +1055,20 @@ namespace ReservationPro.Migrations.DataDb
                     b.HasIndex("PersonLegalPersonId");
 
                     b.ToTable("RequesterDetail");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "sequesterDetail");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.SequesterFileLog", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<long>("AddedDetailsCount")
+                        .HasColumnType("bigint");
 
                     b.Property<long>("EntitiesInsertedCount")
                         .HasColumnType("bigint");
@@ -832,20 +1091,38 @@ namespace ReservationPro.Migrations.DataDb
                     b.Property<string>("FileName")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("FilePath")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<long>("FileSizeBytes")
                         .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset?>("FinishedParsingDate")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int>("ImportAttempts")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsParsingSuccessful")
                         .HasColumnType("bit");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<int?>("ParsingDurationMilliseconds")
                         .HasColumnType("int");
 
                     b.Property<int?>("ParsingDurationMinutes")
                         .HasColumnType("int");
+
+                    b.Property<long>("SkippedExistingCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTimeOffset?>("StartedParsingDate")
                         .HasColumnType("datetimeoffset");
@@ -860,52 +1137,65 @@ namespace ReservationPro.Migrations.DataDb
 
             modelBuilder.Entity("ReservationPro.Models.SideType", b =>
                 {
-                    b.Property<int?>("SideTypeId")
+                    b.Property<int>("SideTypeId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SideTypeId"));
 
                     b.Property<string>("ArabicName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("arabicName");
 
                     b.Property<string>("EnglishName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("englishName");
 
                     b.Property<int?>("OriginalSideTypeId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.HasKey("SideTypeId");
 
                     b.ToTable("SideTypes");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "sideType");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Vehicle", b =>
                 {
-                    b.Property<int?>("VehicleId")
+                    b.Property<int>("VehicleId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VehicleId"));
 
                     b.Property<int?>("CityId")
                         .HasColumnType("int");
 
                     b.Property<string>("Color")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("color");
 
                     b.Property<string>("Model")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("model");
 
                     b.Property<int?>("OriginalVehicleId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasJsonPropertyName("id");
 
                     b.Property<string>("PlateNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasJsonPropertyName("plateNumber");
 
                     b.HasKey("VehicleId");
 
                     b.HasIndex("CityId");
 
                     b.ToTable("Vehicles");
+
+                    b.HasAnnotation("Relational:JsonPropertyName", "vehicle");
                 });
 
             modelBuilder.Entity("ReservationPro.Models.Area", b =>

@@ -121,5 +121,11 @@ namespace ReservationPro.Models
         // - - - ParentId - - -
         [JsonPropertyName("parentId")]
         public int? ParentId { get; set; }
+
+        // - - - Normalized search column (filled by Search.SearchIndexer) - - -
+        [JsonIgnore, MaxLength(400)]
+        public string SearchNumbers { get; set; }
+        [JsonIgnore]
+        public byte? SearchIndexVersion { get; set; }
     }
 }

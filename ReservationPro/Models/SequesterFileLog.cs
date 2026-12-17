@@ -66,5 +66,23 @@ namespace ReservationPro.Models
         public DateTimeOffset? FileLastAccessTimeUtc { get; set; }
         public DateTimeOffset? FileLastWriteTimeUtc { get; set; }
         #endregion
+
+        #region Import details (Dec 2026)
+        /// Where the file came from: download / scan / upload
+        [MaxLength(50)]
+        public string Source { get; set; }
+        /// Full path of the file when it was imported (for admin screen / re-import)
+        [MaxLength(1000)]
+        public string FilePath { get; set; }
+        /// Number of import attempts (failed files are retried a limited number of times)
+        public int ImportAttempts { get; set; }
+        /// Decisions found in the file that already existed in the DB
+        public long SkippedExistingCount { get; set; }
+        /// New persons/companies/assets added to decisions that already existed
+        public long AddedDetailsCount { get; set; }
+        /// Empty / Invalid / Failed reason
+        [MaxLength(2000)]
+        public string LastError { get; set; }
+        #endregion
     }
 }

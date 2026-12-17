@@ -54,6 +54,21 @@ namespace ReservationPro.Models
                 .HasComputedColumnSql("\"FirstName\" || ' ' || \"LastName\"", stored: true);
             }
             
+            // - - - PERFORMANCE: indexes used by the importer, the matcher and search - - -
+            // Importer: "is this decision already in the DB?" (was a full table scan per decision)
+            modelBuilder.Entity<ProvisionallySeizedEntity>().HasIndex(e => e.ProvisionallySeizedEntityOriginalId);
+            modelBuilder.Entity<DesisionSequesterDetailsElement>().HasIndex(e => e.OriginalDesisionSequesterDetailsElementId);
+            modelBuilder.Entity<Person>().HasIndex(p => p.OriginalPersonId);
+            // Matcher: only rows that were not matched yet (small filtered indexes)
+            modelBuilder.Entity<Person>().HasIndex(p => p.FuzzyMatched).HasFilter("[FuzzyMatched] = 0").HasDatabaseName("IX_Person_NotMatched");
+            modelBuilder.Entity<Passport>().HasIndex(p => p.FuzzyMatched).HasFilter("[FuzzyMatched] = 0").HasDatabaseName("IX_Passports_NotMatched");
+            modelBuilder.Entity<LegalPerson>().HasIndex(p => p.FuzzyMatched).HasFilter("[FuzzyMatched] = 0").HasDatabaseName("IX_LegalPeople_NotMatched");
+            // Search: narrow indexes so LIKE '%x%' scans a small index instead of the whole table
+            modelBuilder.Entity<Person>().HasIndex(p => p.SearchFullNameCompact);
+            modelBuilder.Entity<Person>().HasIndex(p => p.SearchNationalNumber);
+            modelBuilder.Entity<LegalPerson>().HasIndex(p => p.SearchNameCompact);
+            modelBuilder.Entity<ProvisionallySeizedEntity>().HasIndex(e => e.SearchNumbers);
+
         }
 
         /// <summary>

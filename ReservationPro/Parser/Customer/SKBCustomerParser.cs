@@ -1,4 +1,5 @@
 ﻿using System;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ReservationPro.Controllers;
 using ReservationPro.Models;
@@ -180,6 +181,12 @@ namespace ReservationPro.Parser.Customer
 
             var customersAddedCount = 0;
 
+            // PERFORMANCE: one query for all existing customer keys instead of one query per CSV row
+            existingKeys = new HashSet<string>(
+                appDb.BankCustomers.AsNoTracking().Select(c => new { c.AgentNumber, c.BasicFileNumber }).AsEnumerable()
+                    .Select(c => CustomerKey(c.AgentNumber, c.BasicFileNumber)),
+                StringComparer.Ordinal);
+
             // iterate over csv files
             foreach (var csvFile in customersCSVFiles)
             {
@@ -218,11 +225,14 @@ namespace ReservationPro.Parser.Customer
             return customersAddedCount;
         }
 
+        private HashSet<string> existingKeys;
+
+        private static string CustomerKey(string agentNumber, string basicFileNumber) => (agentNumber ?? "").Trim() + "\u001F" + (basicFileNumber ?? "").Trim();
+
         private bool AddNewCustomer(BankCustomer customer)
         {
-            // Customers Already Exists
-            var existingCustomer = appDb.BankCustomers.Where(x => x.AgentNumber == customer.AgentNumber && x.BasicFileNumber == customer.BasicFileNumber).FirstOrDefault();
-            if (existingCustomer != null)
+            // Customers Already Exists (also catches duplicates inside the same upload)
+            if (!existingKeys.Add(CustomerKey(customer.AgentNumber, customer.BasicFileNumber)))
             {
                 return false;
             }
@@ -263,7 +273,8 @@ namespace ReservationPro.Parser.Customer
         /// </summary>
         private BankCustomer CheckCompanyInformation()
         {
-            var isCompany = customer.AgentName.Contains(k_Company) || customer.AgentCategory.Contains(k_Company);
+            var isCompany = (customer.AgentName ?? "").Contains(k_Company) || (customer.AgentCategory ?? "").Contains(k_Company)
+                || (customer.AgentName ?? "").Contains("شركه") || (customer.AgentName ?? "").Contains("مؤسسة") || (customer.AgentCategory ?? "").Contains("مؤسسة");
 
             if (isCompany)
             {
@@ -282,14 +293,14 @@ namespace ReservationPro.Parser.Customer
             if (String.IsNullOrWhiteSpace(customer.DocumentNumber)) return customer;
 
             // FamilyCard holder
-            if (customer.DocumentType.Contains(k_FamilyBook))
+            if ((customer.DocumentType ?? "").Contains(k_FamilyBook))
             {
                 customer.FamilyNumber = customer.DocumentNumber;
                 return customer;
             }
 
             // Passport holder
-            if (customer.DocumentType.Contains(k_Passport))
+            if ((customer.DocumentType ?? "").Contains(k_Passport))
             {
                 customer.PassportNumber = customer.DocumentNumber;
                 return customer;
