@@ -58,7 +58,13 @@ namespace ReservationPro
             });
 
             //Identity
-            services.AddIdentity<ApplicationUser, ApplicationRole>().AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders();
+            services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
+            {
+                // SECURITY: lock an account for 15 minutes after 5 failed logins
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.Lockout.AllowedForNewUsers = true;
+            }).AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders();
 
             //Authentication
             services.AddAuthentication(options =>
@@ -73,7 +79,7 @@ namespace ReservationPro
             {
                options.Cookie.HttpOnly = true;
                //options.Cookie.SameSite = SameSiteMode.None;
-               options.ExpireTimeSpan = TimeSpan.FromDays(1);
+               options.ExpireTimeSpan = TimeSpan.FromHours(8);
                options.LoginPath = "/Account/Login";
                // "/Account/AccessDenied"
                // options.AccessDeniedPath = "/" + Startup.accessDeniedController + "/" + Startup.accessDeniedAction;
@@ -93,14 +99,16 @@ namespace ReservationPro
         {
             app.UseAuthentication();
 
-            //if (env.IsDevelopment())
-            //{
-            app.UseDeveloperExceptionPage();
-            //}
-            //else
-            //{
-            //    app.UseExceptionHandler("/Home/Error");
-            //}
+            // SECURITY: never show the developer exception page (stack traces,
+            // connection info) outside Development.
+            if (env.IsDevelopment())
+            {
+                app.UseDeveloperExceptionPage();
+            }
+            else
+            {
+                app.UseExceptionHandler("/Home/Error");
+            }
             app.UseStaticFiles();
 
             app.UseRouting();

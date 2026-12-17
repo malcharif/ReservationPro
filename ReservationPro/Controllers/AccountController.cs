@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
@@ -150,6 +150,7 @@ namespace ReservationPro.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public IActionResult Login(string returnUrl = "")
         {
             var model = new LoginViewModel { ReturnUrl = returnUrl };
@@ -166,7 +167,7 @@ namespace ReservationPro.Controllers
                 return View(model);
             }
 
-            var result = await signInManager.PasswordSignInAsync(model.UserName, model.Password, false, false);
+            var result = await signInManager.PasswordSignInAsync(model.UserName, model.Password, false, lockoutOnFailure: true);
 
 
             if (!result.Succeeded)
@@ -177,8 +178,10 @@ namespace ReservationPro.Controllers
 
             // account is locked
             var user = db.Users.Where(x => x.UserName == model.UserName).SingleOrDefault();
-            if (user.IsAccountlock)
+            if (user == null || user.IsAccountlock)
             {
+                // SECURITY: PasswordSignInAsync already issued the auth cookie, revoke it
+                await signInManager.SignOutAsync();
 
                 ModelState.AddModelError("", ".الحساب مقفول. يرجى التواصل مع مدير النظام");
                 return View(model);

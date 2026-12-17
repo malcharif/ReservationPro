@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -422,7 +422,6 @@ namespace ReservationPro.Parser
             // Read credentials from config
             string username = configuration["SKBApp:Username"];
             string password = configuration["SKBApp:Password"];
-            logger.LogInformation($"[Info] #DownloadInputFile Creds: {username} -- {password}");
 
             // Create Basic Auth header
             string authValue = Convert.ToBase64String(
@@ -433,9 +432,7 @@ namespace ReservationPro.Parser
             if (!String.IsNullOrWhiteSpace(apiAuthBase64))
             {
                 authValue = apiAuthBase64;
-                logger.LogInformation($"[Info] #DownloadInputFile apiAuthBase64: {apiAuthBase64}");
             }
-            logger.LogInformation($"[Info] #DownloadInputFile authValue: {authValue}");
 
 
 
