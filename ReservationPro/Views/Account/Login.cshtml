@@ -1,0 +1,117 @@
+﻿@model ReservationPro.ViewModels.LoginViewModel
+@{
+    Layout = null;
+
+}
+
+
+@{
+    ViewBag.Title = "User Login";
+}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="">
+    <meta name="author" content="">
+    <style>
+        .btn,
+        .form-group {
+            margin: 30px 0;
+        }
+    </style>
+    <title>تسجيل الدخول</title>
+    <!-- Bootstrap Core CSS -->
+    <link href="~/Scripts/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <!-- MetisMenu CSS -->
+    <link href="~/Scripts/metisMenu/metisMenu.min.css" rel="stylesheet" />
+    <!-- Custom CSS -->
+    <link href="~/Content/sb-admin-2.min.css" rel="stylesheet" />
+    <!-- Custom Fonts -->
+    <link href="../vendor/font-awesome/css/font-awesome.min.css" rel="stylesheet" type="text/css">
+
+    <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
+    <!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
+    <!--[if lt IE 9]>
+        <script src="https://oss.maxcdn.com/libs/html5shiv/3.7.0/html5shiv.js"></script>
+        <script src="https://oss.maxcdn.com/libs/respond.js/1.4.2/respond.min.js"></script>
+    <![endif]-->
+
+</head>
+<body style="background-color:#002a4f">
+    <nav class="navbar navbar-default navbar-static-top" role="navigation" style="margin-bottom: 0">
+        <div class="navbar-header navbar-left">
+            <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+                <span class="sr-only">Toggle navigation</span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+            </button>
+            @*<a class="navbar-brand" href='@Url.Action("Login","Account")'>Secure Docs</a>*@
+            @*<img src="~/Content/Untitled.png" width="40%" height="20%" />*@
+            <img src="~/Content/Cchecker.png" width="60%" height="25%" />
+        </div>
+
+    </nav>
+
+    <div class="container">
+
+        <div class="row">
+            <div class="col-md-6 col-md-offset-3">
+                <div class="login-panel panel panel-primary">
+                    <div class="panel-heading" style="background-color:
+#002a4f">
+                        @*<h3 class="panel-title">تسجيل الدخول</h3>*@
+                        <img src="~/Content/logo.PNG" width="100%" height="100%" />
+                    </div>
+                    <div class="panel-body">
+                        <form role="form" method="post">
+                            <div asp-validation-summary="All" class="text-danger"></div>
+                            <fieldset>
+                                <div class="form-group" dir="rtl">
+                                    <label class="control-label" asp-for="UserName" dir="rtl"></label>
+                                    <input asp-for="UserName" class="form-control" />
+                                    <span asp-validation-for="UserName" class="text-danger"></span>
+                                </div>
+                                <div class="form-group" dir="rtl">
+                                    <label class="control-label" asp-for="Password"></label>
+                                    <input asp-for="Password" class="form-control" />
+                                    <span asp-validation-for="Password" class="text-danger"></span>
+                                </div>
+                                @*<div class="form-group" dir="rtl">
+                                    <div class="checkbox">
+                                        <label asp-for="RememberMe">
+                                            <input asp-for="RememberMe" />
+                                            <label>  </label>
+                                            @Html.DisplayNameFor(m => m.RememberMe)
+
+
+                                        </label>
+                                    </div>
+                                </div>*@
+                                <button type="submit" class="btn btn-lg btn-info btn-block" style="background-color:#002a4f">تسجيل الدخول</button>
+                            </fieldset>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- jQuery -->
+    <script src="~/Scripts/jquery/jquery.min.js"></script>
+    <script src="~/Scripts/bootstrap/js/bootstrap.min.js"></script>
+    <script src="~/Scripts/metisMenu/metisMenu.min.js"></script>
+
+    <script src="~/Scripts/sb-admin-2.min.js"></script>
+
+</body>
+
+</html>
+
+
+

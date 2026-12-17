@@ -1,0 +1,207 @@
+﻿@model ReservationPro.ViewModels.PersonLegalPersonDetailsViewModel
+
+@{
+    ViewData["Title"] = "LegalPersonDetails";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Scripts
+{
+    <!-- Checkbox Ajax function for marking Decisions As Executed -->
+    <script>
+        $(function () {
+            $("input:checkbox").checkboxradio();
+        });
+
+        $(document).ready(function () {
+            $("input:checkbox").change(function () {
+                var isCheckboxChecked = $(this).is(":checked") ? true : false;
+                var decisionOriginalId = $(this).attr("decisionOriginalId");
+                console.log(isCheckboxChecked);
+                console.log(decisionOriginalId);
+                $.ajax({
+                    url: '@Url.Action("MarkDecisionAsExecuted", "Home")',
+                    type: 'POST',
+                    data:{ decisionOriginalId: decisionOriginalId, isDecisionExecuted: isCheckboxChecked }
+                });
+            });
+        });</script>
+}
+
+<form asp-action="LegalPersonDetails" method="get" asp-controller="Home">
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+
+            <div class="panel panel-primary" id="CompanyPanel">
+                <div class="panel-heading">
+                    تفاصيل الشخصية الاعتبارية المحجوز عليها
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped">
+                            <tr>
+                                <td>اسم الشركة</td>
+                                <td>@Model?.PersonLegalPerson?.LegalPerson?.Name</td>
+                            </tr>
+                            <tr>
+                                <td>رقم السجل التجاري</td>
+                                <td>@Model?.PersonLegalPerson?.LegalPerson?.CompanyRecord</td>
+                            </tr>
+                            <tr>
+                                <td>نوع الشركة -بالعربية</td>
+                                <td>@Model?.PersonLegalPerson?.LegalPerson?.CompanyType?.EnglishName</td>
+                            </tr>
+
+                            <tr>
+                                <td>نوع الشركة -بالانكليزية</td>
+                                <td>@Model?.PersonLegalPerson?.LegalPerson?.CompanyType?.ArabicName</td>
+
+                            </tr>
+                            <tr>
+                                <td>تاريخ السجل التجاري</td>
+                                <td>@Model?.PersonLegalPerson?.LegalPerson?.CompanyRecordDate</td>
+
+                            </tr>
+                            <tr>
+
+                                <td>موقع الشركة</td>
+                                <td>@Model?.PersonLegalPerson?.LegalPerson?.Area?.ArabicName</td>
+                            </tr>
+                            <tr>
+                                <td>عنوان الشركة</td>
+                                <td>
+                                    @Model?.PersonLegalPerson?.LegalPerson?.CompanyAddress
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>مالك الشركة</td>
+                                <td>@Model?.PersonLegalPerson?.Person?.FirstName @Model?.PersonLegalPerson?.Person?.FatherName @Model?.PersonLegalPerson?.Person?.LastName</td>
+
+                            </tr>
+                            <tr>
+                                <td>الرقم الوطني لمالك الشركة</td>
+                                <td>@Model?.PersonLegalPerson?.Person?.NationalNumber</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+</form>
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+
+        <div class="panel panel-primary" id="CompanyPanel">
+            <div class="panel-heading">
+                التفاصيل المرتبطة بمالك الشركة
+            </div>
+            <div class="panel-body">
+                <div class="row">
+                    <table class="table table-hover table-responsive table-striped">
+                        <tr>
+                            <td>الاسم الأول لمالك الشركة</td>
+                            <td>@Model?.PersonLegalPerson?.Person?.FirstName</td>
+                        </tr>
+                        <tr>
+                            <td>كنية مالك الشركة</td>
+                            <td>@Model?.PersonLegalPerson?.Person?.LastName</td>
+                        </tr>
+                        <tr>
+                            <td>اسم الأم -مالك الشركة</td>
+                            <td>@Model?.PersonLegalPerson?.Person?.MotherName</td>
+                        </tr>
+                        <tr>
+                            <td>اسم الأب - مالك الشركة</td>
+                            <td>@Model?.PersonLegalPerson?.Person?.FatherName</td>
+
+                        </tr>
+                        <tr>
+                            <td>تاريخ ميلاد مالك الشركة</td>
+                            <td>@Model?.PersonLegalPerson?.Person?.BirthDate</td>
+                        </tr>
+                        <tr>
+                            <td>عنوان مالك الشركة</td>
+                            <td>@Model?.PersonLegalPerson?.Person?.Address</td>
+                        </tr>
+                        <tr>
+                            <td>جنسية مالك الشركة</td>
+                            <td>@Model?.PersonLegalPerson?.Person?.Nationality</td>
+                        </tr>
+                        <tr>
+                            <td>الرقم الوطني مالك الشركة</td>
+                            <td>@Model?.PersonLegalPerson?.Person?.NationalNumber</td>
+
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+        <div class="panel panel-primary" id="CompanyPanel">
+            <div class="panel-heading">القرارات والوقائع</div>
+            <div class="panel-body">
+                <div class="row" style="overflow-x:scroll;">
+                    <table class="table table-hover table-responsive table-striped">
+                        @if (Model?.PersonLegalPersonDetailsDecisionElements == null || Model.PersonLegalPersonDetailsDecisionElements.Count == 0)
+                        {
+                            <tr>
+                                <td></td>
+                                <td>لايوجد أي بيانات مسترجعة</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            <tr>
+                                <td> رقم القرار </td>
+                                <td> واقعة </td>
+                                <td> رقم القرار الأساسي </td>
+                                <td> الجهة المصدرة للقرار </td>
+                                <td> الجهة الطالبة للقرار </td>
+                                <td> نوع الإشارة </td>
+                                <td> نوع القرار </td>
+                                <td> تاريخ القرار </td>
+                                <td> تاريخ الإدخال </td>
+                                <!--<td> واقعات القرار </td>-->
+                                <td> تفاصيل القرار </td>
+                                <td> تم تنفيذ القرار </td>
+                            </tr>
+
+                            @foreach (var entity in Model?.PersonLegalPersonDetailsDecisionElements)
+                            {
+                                <tr>
+                                    <td>@entity?.DecisionViewModel?.ProvisionallySeizedEntity?.Number</td>
+                                    <td>@((entity?.DecisionViewModel?.ProvisionallySeizedEntity?.IsRelatedDecision.HasValue ?? false) ? (entity.DecisionViewModel.ProvisionallySeizedEntity.IsRelatedDecision.Value ? "نعم" : "لا") : "")</td>
+                                    <td>@entity?.DecisionViewModel?.ProvisionallySeizedEntity?.BasicDecisionNumber</td>
+                                    <td>@entity?.DecisionViewModel?.ProvisionallySeizedEntity?.IssuerSide?.ArabicName</td>
+                                    <td>@entity?.DecisionViewModel?.ProvisionallySeizedEntity?.RequestedSide?.ArabicName</td>
+                                    <td>@entity?.DecisionViewModel?.ProvisionallySeizedEntity?.MarkType?.ArabicName</td>
+                                    <td>@entity?.DecisionViewModel?.ProvisionallySeizedEntity?.DecisionType?.ArabicName</td>
+                                    <td>@entity?.DecisionViewModel?.ProvisionallySeizedEntity?.Date?.ToString("dd/MM/yyyy")</td>
+                                    <td>@entity?.DecisionViewModel?.ProvisionallySeizedEntity?.InsertDate?.ToString("dd/MM/yyyy")</td>
+                                    <!--<td>related decisions (multiple)</td>-->
+                                    @{
+                                        var checkboxProvisionallySeizedEntityId = entity?.DecisionViewModel?.ProvisionallySeizedEntity?.ProvisionallySeizedEntityId;
+                                        var checkboxProvisionallySeizedEntityOriginalId = entity?.DecisionViewModel?.ProvisionallySeizedEntity?.ProvisionallySeizedEntityOriginalId;
+                                        var checkboxIsDecisionExecuted = entity?.DecisionViewModel?.ExecutedDecision?.IsExecuted ?? false;
+                                    }
+                                    <td><a href='@Url.Action("DecisionDetails", "Home", new { decisionId = checkboxProvisionallySeizedEntityId })'>عرض التفاصيل</a></td>
+                                    <td>
+                                        <label for="checkbox-@checkboxProvisionallySeizedEntityId"></label>
+                                        <input type="checkbox" name="checkbox-1" id="checkbox-@checkboxProvisionallySeizedEntityId" decisionOriginalId="@checkboxProvisionallySeizedEntityOriginalId" checked="@checkboxIsDecisionExecuted" @(checkboxIsDecisionExecuted ? "disabled" : "")>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

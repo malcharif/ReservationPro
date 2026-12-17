@@ -1,0 +1,42 @@
+﻿@{
+    ViewData["Title"] = "SearchMoney";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<form asp-action="SearchMoney" method="post" asp-controller="Home"> 
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+
+            <div class="panel panel-primary" id="CompanyPanel">
+                <div class="panel-heading">
+                   بحث عن مال محدد محجوز
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped">
+                            <tr>
+                                <td>يرجى اختيار نوع المال المحدد المحجوز</td>
+                                <td>
+                                    <div class="form-group">
+                                        <select name="MoneyTypeID" class="form-control" dir="rtl">
+                                            <option value="1">عقار</option>
+                                            <option value="2">مركبة</option>
+                                        </select>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <tr>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                   
+                    <button type="submit" id="btnSubmit" class="btn btn-primary">بحث</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</form>

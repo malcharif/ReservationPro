@@ -1,0 +1,39 @@
+﻿
+@{
+    ViewData["Title"] = "ErrorPage";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+        <style>
+            #CompanyPanel .panel-body .row {
+                padding: 10px 0;
+            }
+        </style>
+        <form>
+
+            <div class="panel panel-danger" id="CompanyPanel">
+                <div class="panel-heading">
+                    <b style="font-size:large">
+                        رسالة خطأ
+                    </b>
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped" dir="rtl">
+                            <tr>
+                                <td>
+                                    @ViewBag.Message
+                                </td>
+                            </tr>
+
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            @Html.ActionLink("عودة الى الصفحة الرئيسية", "Index", "Home")
+        </form>
+    </div>
+</div>
+

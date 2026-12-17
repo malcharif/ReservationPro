@@ -1,0 +1,192 @@
+﻿@model List<ReservationPro.ViewModels.DecisionViewModel>
+@{
+    ViewData["Title"] = "SearchDecision";
+    int maxPages = (int)ViewData["MaxPages"];
+    int count = (int)ViewData["Count"];
+    int currentPage = (int)ViewData["CurrentPage"];
+}
+
+@section Scripts
+{
+    <!-- DatePickers Initialization -->
+    <script>$(function () {
+            $("#datepickerStart").datepicker({ dateFormat: 'dd/mm/yy' });
+            $("#datepickerEnd").datepicker({ dateFormat: 'dd/mm/yy' });
+            $("#datepickerInsertStart").datepicker({ dateFormat: 'dd/mm/yy' });
+            $("#datepickerInsertEnd").datepicker({ dateFormat: 'dd/mm/yy' });
+        }
+    );</script>
+
+    <!-- Checkbox Ajax function for marking Decisions As Executed -->
+    <script>
+        $(function () {
+            $("input:checkbox").checkboxradio();
+        });
+
+        $(document).ready(function () {
+            $("input:checkbox").change(function () {
+                var isCheckboxChecked = $(this).is(":checked") ? true : false;
+                var decisionOriginalId = $(this).attr("decisionOriginalId");
+                console.log(isCheckboxChecked);
+                console.log(decisionOriginalId);
+                $.ajax({
+                    url: '@Url.Action("MarkDecisionAsExecuted", "Home")',
+                    type: 'POST',
+                    data: { decisionOriginalId: decisionOriginalId, isDecisionExecuted: isCheckboxChecked }
+                });
+            });
+    });</script>
+}
+
+<form asp-action="SearchDecision" id="SearchDecisionForm" method="get" asp-controller="Home">
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+
+            <div class="panel panel-primary" id="CompanyPanel">
+                <div class="panel-heading">
+                    بحث عن قرار حجز
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped">
+                            <tr>
+                                <td>رقم القرار</td>
+                                <td><input type="text" name="DecisionNumber" value="@(ViewData["DecisionNumber"])" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>رقم القرار الأساسي</td>
+                                <td><input type="text" name="BasicDecisionNumber" value="@(ViewData["BasicDecisionNumber"])" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>الجهة المصدرة</td>
+                                <td><input type="text" name="IssuerSideArabicName" value="@(ViewData["IssuerSideArabicName"])" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>الجهة الطالبة</td>
+                                <td><input type="text" name="RequestedSideArabicName" value="@(ViewData["RequestedSideArabicName"])" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>من تاريخ القرار</td>
+                                <td><input type="text" id="datepickerStart" name="StartDate" value="@(ViewData["StartDate"])" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>إلى تاريخ القرار</td>
+                                <td><input type="text" id="datepickerEnd" name="EndDate" value="@(ViewData["EndDate"])" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>من تاريخ الإدخال</td>
+                                <td><input type="text" id="datepickerInsertStart" name="StartInsertDate" value="@(ViewData["StartInsertDate"])" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>إلى تاريخ الإدخال</td>
+                                <td><input type="text" id="datepickerInsertEnd" name="EndInsertDate" value="@(ViewData["EndInsertDate"])" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <button type="submit" id="btnSubmit" class="btn btn-primary">بحث</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+</form>
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+
+        <div class="panel panel-primary" id="CompanyPanel">
+            <div class="panel-heading">
+                نتيجة البحث
+            </div>
+            <div class="panel-body">
+
+                <div class="row" style="overflow-x:scroll;">
+                    <table class="table table-hover table-responsive table-striped">
+                        @if (Model == null || Model.Count == 0)
+                        {
+                            <tr>
+                                <td></td>
+                                <td>لايوجد أي بيانات مسترجعة</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            <tr>
+                                <td> رقم القرار </td>
+                                <td> واقعة </td>
+                                <td> رقم القرار الأساسي </td>
+                                <td> الجهة المصدرة للقرار </td>
+                                <td> الجهة الطالبة للقرار </td>
+                                <td> نوع الإشارة </td>
+                                <td> نوع القرار </td>
+                                <td> تاريخ القرار </td>
+                                <td> تاريخ الإدخال </td>
+                                <!--<td> واقعات القرار </td>-->
+                                <td> تفاصيل القرار </td>
+                                <td> تم تنفيذ القرار </td>
+                            </tr>
+
+                            @foreach (var entity in Model)
+                            {
+                                <tr>
+                                    <td>@entity?.ProvisionallySeizedEntity?.Number</td>
+                                    <td>@((entity?.ProvisionallySeizedEntity?.IsRelatedDecision.HasValue ?? false) ? (entity.ProvisionallySeizedEntity.IsRelatedDecision.Value ? "نعم" : "لا") : "")</td>
+                                    <td>@entity?.ProvisionallySeizedEntity?.BasicDecisionNumber</td>
+                                    <td>@entity?.ProvisionallySeizedEntity?.IssuerSide?.ArabicName</td>
+                                    <td>@entity?.ProvisionallySeizedEntity?.RequestedSide?.ArabicName</td>
+                                    <td>@entity?.ProvisionallySeizedEntity?.MarkType?.ArabicName</td>
+                                    <td>@entity?.ProvisionallySeizedEntity?.DecisionType?.ArabicName</td>
+                                    <td>@entity?.ProvisionallySeizedEntity?.Date?.ToString("dd/MM/yyyy")</td>
+                                    <td>@entity?.ProvisionallySeizedEntity?.InsertDate?.ToString("dd/MM/yyyy")</td>
+                                    <!--<td>related decisions (multiple)</td>-->
+                                    @{
+                                        var checkboxProvisionallySeizedEntityId = entity?.ProvisionallySeizedEntity?.ProvisionallySeizedEntityId;
+                                        var checkboxProvisionallySeizedEntityOriginalId = entity?.ProvisionallySeizedEntity?.ProvisionallySeizedEntityOriginalId;
+                                        var checkboxIsDecisionExecuted = entity?.ExecutedDecision?.IsExecuted ?? false;
+                                    }
+                                    <td><a href='@Url.Action("DecisionDetails", "Home", new { decisionId = checkboxProvisionallySeizedEntityId })'>عرض التفاصيل</a></td>
+                                    <td>
+                                        <label for="checkbox-@(checkboxProvisionallySeizedEntityId)"></label>
+                                        <input type="checkbox" name="checkbox-1" id="checkbox-@checkboxProvisionallySeizedEntityId" decisionOriginalId="@checkboxProvisionallySeizedEntityOriginalId" checked="@checkboxIsDecisionExecuted" @(checkboxIsDecisionExecuted ? "disabled" : "")>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </table>
+                </div>
+            </div>
+            <div class="panel-footer">
+                @if (Model.Count() > 0)
+                {
+                    @for (int pageIndex = 1; pageIndex <= maxPages; pageIndex++)
+                    {
+                        <a href='@Url.Action("SearchDecision", "Home", new {
+                                DecisionNumber = ViewData["DecisionNumber"],
+                                BasicDecisionNumber = ViewData["BasicDecisionNumber"],
+                                IssuerSideArabicName = ViewData["IssuerSideArabicName"],
+                                RequestedSideArabicName = ViewData["RequestedSideArabicName"] ,
+                                StartDate = ViewData["StartDate"],
+                                EndDate = ViewData["EndDate"],
+                                StartInsertDate = ViewData["StartInsertDate"],
+                                EndInsertDate = ViewData["EndInsertDate"],
+                                page = pageIndex,
+                                })'>
+                            @(pageIndex)
+                        </a>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+

@@ -1,0 +1,105 @@
+﻿@model IEnumerable<ReservationPro.Models.RequesterDetail>
+@{
+    ViewData["Title"] = "SearchVehicle";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<a href='@Url.Action("SearchMoney","Home")'> <b><u>عودة الى الخلف</u></b></a>
+<form asp-action="SearchVehicle" method="get" asp-controller="Home">
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+
+            <div class="panel panel-primary" id="CompanyPanel">
+                <div class="panel-heading">
+                    بحث عن مال محدد -مركبة محجوز عليها
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped">
+                            <tr>
+                                <td>رقم لوحة المركبة</td>
+                                <td><input type="text" name="PlateNumber" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>لون المركبة</td>
+                                <td><input type="text" name="Color" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>موديل المركبة</td>
+                                <td><input type="text" name="Model" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>اسم المحافظة -بالعربية</td>
+                                <td><input type="text" name="CityArabicName" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>اسم المحافظة -بالانكليزية</td>
+                                <td><input type="text" name="CityEnglishName" class="form-control" /></td>
+                            </tr>
+
+
+                            <tr>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <button type="submit" id="btnSubmit" class="btn btn-primary">بحث</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+</form>
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+
+        <div class="panel panel-primary" id="CompanyPanel">
+            <div class="panel-heading">
+                نتيجة البحث
+            </div>
+            <div class="panel-body">
+
+                <div class="row">
+                    <table class="table table-hover table-responsive table-striped">
+
+                        <tr>
+                            <td>رقم اللوحة</td>
+                            <td>لون السيارة</td>
+                            <td>موديل السيارة</td>
+                            <td>اسم المحافظة-بالعربية</td>
+                            <td>اسم المحافظة-بالانكيزية</td>
+                            <td>صاحب المال المحجوز عليه</td>
+
+
+                        </tr>
+                        @foreach (var lp in Model)
+                        {
+                            <tr>
+                                <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.Vehicle?.PlateNumber</td>
+                                <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.Vehicle?.Color</td>
+                                <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.Vehicle?.Model</td>
+                                <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.Vehicle?.City?.ArabicName</td>
+                                <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.Vehicle?.City?.EnglishName</td>
+                                <td>@lp?.DeterminedMoneyPerson?.Person?.FirstName @lp?.DeterminedMoneyPerson?.Person?.FatherName @lp?.DeterminedMoneyPerson?.Person?.LastName</td>
+
+                            </tr>
+                        }
+                    </table>
+                </div>
+                <div class="panel-footer">
+                    <a href='@Url.Action("SearchMoney","Home")'>عودة الى الخلف</a>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+

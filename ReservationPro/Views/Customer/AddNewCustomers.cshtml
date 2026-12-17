@@ -1,0 +1,52 @@
+﻿@{
+    ViewData["Title"] = "Add New Customers";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<form asp-action="AddNewCustomers" method="post" asp-controller="Customer" enctype="multipart/form-data">
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+
+            <div class="panel panel-primary" id="CompanyPanel">
+                <div class="panel-heading">
+                    إدخال بيانات العملاء
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped">
+                            <tr>
+                                <td> عدد العملاء المدخلين الكلي </td>
+                                <td dir="ltr">@ViewData["bankCustomersTotalCount"]</td>
+                            </tr>
+                            <tr>
+                                <td> تاريخ إدخال آخر عميل </td>
+                                <td dir="ltr">@ViewData["lastEntryBankCustomerInsertDateTime"]</td>
+                            </tr>
+                            <tr>
+                                <td> رقم العميل لآخر عميل تم إدخاله</td>
+                                <td dir="ltr">@ViewData["lastEntryBankCustomerAgentNumber"]</td>
+                            </tr>
+                            <tr>
+                                <td> رقم الملف الأساسي لآخر عميل تم إدخاله </td>
+                                <td dir="ltr">@ViewData["lastEntryBankCustomerBasicFileNumber"]</td>
+                            </tr>
+                            <tr>
+                                <td>يرجى إدخال ملفات CSV تحوي بيانات عملاء البنك ليتم ادخالهم لمنظومة الحجوزات الاحتياطية</td>
+                                <td>
+                                    <input type="file" id="customersCSVFiles" name="customersCSVFiles" multiple />
+                                </td>
+                            </tr>
+
+                            <tr>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <button type="submit" id="btnSubmit" class="btn btn-primary">رفع الملف</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</form>

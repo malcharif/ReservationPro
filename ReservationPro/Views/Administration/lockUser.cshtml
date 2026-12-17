@@ -1,0 +1,24 @@
+﻿@model ReservationPro.Models.ApplicationUser
+@{
+    ViewData["Title"] = "lockUser";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<form>
+    <div class="row" dir="rtl" style="align-content:center">
+        <div class="col-lg-4 col-lg-offset-4" dir="rtl">
+            <div class="panel panel-primary" dir="rtl">
+                <div class="panel-heading">
+                    <h5 class="panel-title"> تنبيه :إيقاف مستخدم</h5>
+                </div>
+                <div class="panel-body" style="align-content:center">
+                    تم إيقاف المستخدم @Model.UserName
+                </div>
+                <div class="panel-footer" style="align-content:center">
+                    <button type="button" class="btn btn-primary" asp-action="ListUsers" asp-controller="Administration">عودة الى قائمة المستخدمين</button>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+</form>

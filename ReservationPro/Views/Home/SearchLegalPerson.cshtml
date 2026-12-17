@@ -1,0 +1,154 @@
+﻿@model IEnumerable<ReservationPro.Models.RequesterDetail>
+
+@{
+    ViewData["Title"] = "SearchLegalPerson";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    int maxPages = (int)ViewData["MaxPages"];
+    //int.TryParse(Context.Request.Query["Count"].ToString(), out int count);
+    int count = (int)ViewData["Count"];
+    int currentPage = (int)ViewData["CurrentPage"];
+    string name = (String)ViewData["name"].ToString();
+    string companyRecord=ViewData["companyRecord"].ToString();
+    string CompanyTypeAR= ViewData["CompanyTypeAR"].ToString();
+    string CompanyTypeEN = ViewData["CompanyTypeEN"].ToString();
+    string CompanyOwnerFN=ViewData["CompanyOwnerFN"].ToString();
+    string CompanyOwnerLN=ViewData["CompanyOwnerLN"].ToString();
+
+}
+    <a href='@Url.Action("GeneralPage", "Home")'><b><u>عودة الى القائمة الرئيسية</u></b></a>
+<form asp-action="SearchLegalPerson" method="get" asp-controller="Home">
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+
+            <div class="panel panel-primary" id="CompanyPanel">
+                <div class="panel-heading">
+                    بحث عن شخصية اعتبارية محجوز عليها
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped">
+
+
+                            <tr>
+                                <td>اسم الشركة</td>
+                                <td><input type="text" name="name" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>رقم السجل التجاري</td>
+                                <td><input type="text" name="companyRecord" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td> تاريخ السجل التجاري-من</td>
+                                <td><input type="text" name="StartDate" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td> تاريخ السجل التجاري-إلى</td>
+                                <td><input type="text" name="EndDate" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                    <td>نوع الشركة -بالعربية</td>
+                                    <td><input type="text" name="CompanyTypeAR" class="form-control" /></td>
+                                </tr>
+                                <tr>
+                                    <td>نوع الشركة -بالانكليزية</td>
+                                    <td><input type="text" name="CompanyTypeEN" class="form-control" /></td>
+                                </tr>
+                            <tr>
+                                    <td>الاسم الأول لمالك الشركة</td>
+                                    <td><input type="text" name="CompanyOwnerFN" class="form-control" /></td>
+                                </tr>
+                                <tr>
+                                    <td>كنية مالك الشركة</td>
+                                    <td><input type="text" name="CompanyOwnerLN" class="form-control" /></td>
+                                </tr>
+
+                            <tr>
+                               
+                                @*<td>
+                                    <a asp-action="LegalPersonDetails" asp-controller="Home" asp-route-id="@Model.">عرض التفاصيل</a>
+                                </td>*@
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <button type="submit" id="btnSubmit" class="btn btn-primary">بحث</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+</form>
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+
+        <div class="panel panel-primary" id="CompanyPanel">
+            <div class="panel-heading" dir="ltr">
+                
+            </div>
+            <div class="panel-body">
+                <div class="row">
+                    @if (Model.Count() == 0)
+                    {
+                        <table class="table table-hover table-responsive table-striped">
+                            <tr>
+                                <td></td>
+                                <td>لايوجد أي بيانات مسترجعة</td>
+                            </tr>
+                        </table>
+                    }
+                    else
+                    {
+                        <table class="table table-hover table-responsive table-striped">
+                            <tr>
+                                <td>اسم الشركة</td>
+                                <td>رقم السجل التجاري</td>
+                                <td>تاريخ السجل التجاري</td>
+                                <td>نوع الشركة -بالعربية</td>
+                                <td>نوع الشركة -بالانكليزية</td>
+                                <td>الاسم الأول لمالك الشركة</td>
+                                <td>كنية مالك الشركة</td>
+
+                                @*<td>موقع الشركة</td>*@
+                            </tr>
+                            @foreach (var lp in Model)
+                            {
+                                <tr>
+                                    <td>@(lp?.PersonLegalPerson?.LegalPerson?.Name)</td>
+                                    <td>@(lp?.PersonLegalPerson?.LegalPerson?.CompanyRecord)</td>
+                                    @*@<td>@lp.CompanyRecordDate</td>*@
+
+                                    <td>@lp?.PersonLegalPerson?.LegalPerson?.CompanyType?.EnglishName</td>
+                                    <td>@lp?.PersonLegalPerson?.LegalPerson?.CompanyType?.ArabicName</td>
+                                    <td>@lp?.PersonLegalPerson?.Person?.FirstName</td>
+                                    <td>@lp?.PersonLegalPerson?.Person?.LastName</td>
+
+                                    @*<td>@lp.Area.</td>*@
+                                <td>
+                                    <a href='@Url.Action("LegalPersonDetails", "Home", new { personLegalPersonId = lp?.PersonLegalPerson?.PersonLegalPersonId})'>عرض التفاصيل</a>
+                                </td>
+                                </tr>
+                            }
+                        </table>
+                    }
+                </div>
+                
+                </div>
+                <div class="panel-footer">
+                    @if (Model.Count() > 0)
+                    {
+                        @for (int pageIndex = 1; pageIndex <= maxPages; pageIndex++)
+                        {
+                            <a href='@Url.Action("SearchLegalPerson", "Home", new { Page = pageIndex, Count = count ,name=name,
+                            companyRecord=companyRecord,CompanyTypeAR=CompanyTypeAR,CompanyTypeEN=CompanyTypeEN,CompanyOwnerFN=CompanyOwnerFN
+                            ,CompanyOwnerLN=CompanyOwnerLN})'>@(pageIndex)</a>
+                        }
+                    }
+                </div>
+            </div>
+    </div>
+</div>
+
+

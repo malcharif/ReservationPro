@@ -1,0 +1,137 @@
+﻿
+
+@model IEnumerable<ReservationPro.Models.RequesterDetail>
+@{
+    ViewData["Title"] = "SearchRealEstate";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    int maxPages = (int)ViewData["MaxPages"];
+    int count = (int)ViewData["Count"];
+    string RealEstateNumber = (String)ViewData["RealEstateNumber"];
+    string Equity = (String)ViewData["Equity"].ToString();
+    string RegionArabicName = (String)ViewData["RegionArabicName"].ToString();
+    string RegionEnglishName = (String)ViewData["RegionEnglishName"].ToString();
+    string CityArabicName = (String)ViewData["CityArabicName"].ToString();
+    string CityEnglishName =(String) ViewData["CityEnglishName"].ToString();
+
+}
+    <a href='@Url.Action("SearchMoney","Home")'> <b><u>عودة الى الخلف</u></b></a>
+        <form asp-action="SearchRealEstate" method="get" asp-controller="Home">
+            <div class="row " style="margin-top:30px">
+                <div class="col-md-12">
+
+                    <div class="panel panel-primary" id="CompanyPanel">
+                        <div class="panel-heading">
+                            بحث عن مال محدد - عقار محجوز عليه
+                        </div>
+                        <div class="panel-body">
+                            <div class="row">
+                                <table class="table table-hover table-responsive table-striped">
+                                    <tr>
+                                        <td>رقم العقار</td>
+                                        <td><input type="text" name="RealEstateNumber" class="form-control" /></td>
+                                    </tr>
+                                    <tr>
+                                        <td>الحصة السهمية للعقار</td>
+                                        <td><input type="text" name="Equity" class="form-control" /></td>
+                                    </tr>
+                                    <tr>
+                                        <td>منطقة العقار-بالعربية</td>
+                                        <td><input type="text" name="RegionArabicName" class="form-control" /></td>
+                                    </tr>
+                                    <tr>
+                                        <td>منطقة العقار-بالانكيزية</td>
+                                        <td><input type="text" name="RegionEnglishName" class="form-control" /></td>
+                                    </tr>
+                                    <tr>
+                                        <td>محافظة العقار-بالعربية</td>
+                                        <td><input type="text" name="CityArabicName" class="form-control" /></td>
+                                    </tr>
+                                    <tr>
+                                        <td>محافظة العقار-بالانكيزية</td>
+                                        <td><input type="text" name="CityEnglishName" class="form-control" /></td>
+                                    </tr>
+                                    <tr>
+                                        <td>القيمة المالية للعقار</td>
+                                        <td><input type="text" name="CityEnglishName" class="form-control" /></td>
+                                    </tr>
+                                    <tr>
+                                        <td>الاسم الكامل لمالك العقار</td>
+                                        <td><input type="text" name="CityEnglishName" class="form-control" /></td>
+                                    </tr>
+                                    <tr>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <button type="submit" id="btnSubmit" class="btn btn-primary">بحث</button>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </form>
+        <div class="row " style="margin-top:30px">
+            <div class="col-md-12">
+
+                <div class="panel panel-primary" id="CompanyPanel">
+                    <div class="panel-heading">
+                        نتيجة البحث
+                    </div>
+                    <div class="panel-body">
+
+                        <div class="row">
+                            <table class="table table-hover table-responsive table-striped">
+
+                                <tr>
+                                    <td>رقم العقار</td>
+                                    <td>الحصة السهمية للعقار</td>
+                                    <td>منطقة العقار-بالعربية</td>
+                                    <td>منطقة العقار-بالانكيزية</td>
+                                    <td>محافظة العقار-بالعربية</td>
+                                    <td>محافظة العقار-بالانكيزية</td>
+                                    <td>القيمة المالية للعقار</td>
+                                    <td>الاسم الكامل لمالك العقار</td>
+
+
+                                </tr>
+                                @foreach (var lp in Model)
+                                {
+                                    <tr>
+                                        <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.RealEstate?.RealEstateNumber</td>
+                                        <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.RealEstate?.Equity</td>
+                                        <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.RealEstate?.Region?.ArabicName</td>
+                                        <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.RealEstate?.Region?.EnglishName</td>
+                                        <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.RealEstate?.Region?.City?.ArabicName</td>
+                                        <td>@lp?.DeterminedMoneyPerson?.DeterminedMoney?.RealEstate?.Region?.City?.EnglishName</td>
+                                        <td>@lp?.DeterminedMoneyPerson?.Person?.FirstName @lp?.DeterminedMoneyPerson?.Person?.FatherName @lp?.DeterminedMoneyPerson?.Person?.LastName</td>
+
+                                    </tr>
+                                }
+                            </table>
+                        </div>
+                        <div class="panel-footer">
+                           
+                            @if (Model.Count() > 0)
+                            {
+                                @for (int pageIndex = 1; pageIndex <= maxPages; pageIndex++)
+                                {
+                                    <a href='@Url.Action("SearchLegalPerson", "Home", new { Page = pageIndex, Count = count ,
+                            RealEstateNumber=RealEstateNumber,Equity=Equity,RegionArabicName=RegionArabicName,RegionEnglishName=RegionEnglishName
+                            ,CityArabicName=CityArabicName,CityEnglishName=CityEnglishName})'>@(pageIndex)</a>
+                        }
+                            }
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
+
+
+
+

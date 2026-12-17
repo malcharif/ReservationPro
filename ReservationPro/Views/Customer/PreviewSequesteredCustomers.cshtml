@@ -1,0 +1,65 @@
+﻿@{
+    ViewData["Title"] = "Add New Customers";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<form asp-action="DownloadSequesteredCustomers" method="get" asp-controller="Customer">
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+
+            <div class="panel panel-primary" id="CompanyPanel">
+                <div class="panel-heading">
+                    تحميل بيانات العملاء المحجوز عليهم احتياطياً
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped">
+                            @* Fuzzy Matched Customer *@
+                            <tr>
+                                <td> عدد العملاء المطابقين الكلي </td>
+                                <td dir="ltr">@ViewData["fuzzyMatchedCustomersCount"]</td>
+                            </tr>
+                            <tr>
+                                <td> تاريخ آخر مطابقة لعميل </td>
+                                <td dir="ltr">@ViewData["lastEntryFuzzyMatchedCustomerMatchingDateTime"]</td>
+                            </tr>
+                            <tr>
+                                <td dir="rtl"> تاريخ آخر عملية مطابقة (تحدث بشكل دوري، قد ينتج عنها نتائج مطابقة) </td>
+                                <td dir="ltr">@ViewData["lastFuzzyMatchingOperationDateTime"]</td>
+                            </tr>
+                            @* BankCustomers *@
+                            <tr>
+                                <td> عدد العملاء المدخلين الكلي </td>
+                                <td dir="ltr">@ViewData["bankCustomersTotalCount"]</td>
+                            </tr>
+                            <tr>
+                                <td> تاريخ إدخال آخر عميل </td>
+                                <td dir="ltr">@ViewData["lastEntryBankCustomerInsertDateTime"]</td>
+                            </tr>
+                            @* Decision/ProvisionallySeizedEntity *@
+                            <tr>
+                                <td> عدد القرارات الكلي </td>
+                                <td dir="ltr">@ViewData["decisionsTotalCount"]</td>
+                            </tr>
+                            <tr>
+                                <td> تاريخ إدخال آخر قرار </td>
+                                <td dir="ltr">@ViewData["lastEntryDecisionInsertDateTime"]</td>
+                            </tr>
+
+                            <tr>
+                                <td>يمكنكم تحميل ملف CSV الذي يحوي بيانات عملاء البنك الذين اشتبه فيهم الحجز الاحتياطي</td>
+                            </tr>
+
+                            <tr>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <button type="submit" id="btnSubmit" class="btn btn-primary">تحميل الملف</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</form>

@@ -1,0 +1,253 @@
+﻿@model ReservationPro.ViewModels.DecisionViewModel
+@{
+    ViewData["Title"] = "DecisionDetails";
+    //ViewData["Title"] = Model?.DesisionRequesterDetails.Count;
+    var persons = new List<DesisionSequesterDetailsElement>();
+    var legalPersons = new List<DesisionSequesterDetailsElement>();
+    var determinedMoneyPersons = new List<DesisionSequesterDetailsElement>();
+    foreach (var desisionSequesterDetailsElement in Model?.ProvisionallySeizedEntity?.DesisionRequesterDetails)
+    {
+        if (desisionSequesterDetailsElement?.RequesterDetail?.Person != null)
+        {
+            persons.Add(desisionSequesterDetailsElement);
+        }
+        else if (desisionSequesterDetailsElement?.RequesterDetail?.PersonLegalPerson != null)
+        {
+            legalPersons.Add(desisionSequesterDetailsElement);
+        }
+        else if (desisionSequesterDetailsElement?.RequesterDetail?.DeterminedMoneyPerson != null)
+        {
+            determinedMoneyPersons.Add(desisionSequesterDetailsElement);
+        }
+    }
+}
+
+@section Scripts
+{
+    <!-- Checkbox Ajax function for marking Decisions As Executed -->
+    <script>
+        $(function () {
+            $("input:checkbox").checkboxradio();
+        });
+
+        $(document).ready(function () {
+            $("input:checkbox").change(function () {
+                var isCheckboxChecked = $(this).is(":checked") ? true : false;
+                var decisionOriginalId = $(this).attr("decisionOriginalId");
+                console.log(isCheckboxChecked);
+                console.log(decisionOriginalId);
+                $.ajax({
+                    url: '@Url.Action("MarkDecisionAsExecuted", "Home")',
+                    type: 'POST',
+                    data: { decisionOriginalId: decisionOriginalId, isDecisionExecuted: isCheckboxChecked }
+                });
+            });
+        });</script>
+}
+
+
+<div class="row" style="margin-top:30px">
+    <div class="col-md-12">
+    </div>
+</div>
+
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading">تفاصيل القرار</div>
+            <div class="panel-body">
+                <div class="row">
+                    <table class="table table-hover table-responsive table-striped">
+                        <tr>
+                            <td> رقم القرار </td>
+                            <td>@Model?.ProvisionallySeizedEntity?.Number</td>
+                        </tr>
+                        <tr>
+                            <td> واقعة </td>
+                            <td>@((Model?.ProvisionallySeizedEntity?.IsRelatedDecision.HasValue ?? false) ? (Model.ProvisionallySeizedEntity.IsRelatedDecision.Value ? "نعم" : "لا") : "")</td>
+                        </tr>
+                        <tr>
+                            <td> رقم القرار الأساسي </td>
+                            <td>@Model?.ProvisionallySeizedEntity?.BasicDecisionNumber</td>
+                        </tr>
+                        <tr>
+                            <td> الجهة المصدرة للقرار </td>
+                            <td>@Model?.ProvisionallySeizedEntity?.IssuerSide?.ArabicName</td>
+                        </tr>
+                        <tr>
+                            <td> الجهة الطالبة للقرار </td>
+                            <td>@Model?.ProvisionallySeizedEntity?.RequestedSide?.ArabicName</td>
+                        </tr>
+                        <tr>
+                            <td> نوع الإشارة </td>
+                            <td>@Model?.ProvisionallySeizedEntity?.MarkType?.ArabicName</td>
+                        </tr>
+                        <tr>
+                            <td> نوع القرار </td>
+                            <td>@Model?.ProvisionallySeizedEntity?.DecisionType?.ArabicName</td>
+                        </tr>
+                        <tr>
+                            <td> تاريخ القرار </td>
+                            <td>@Model?.ProvisionallySeizedEntity?.Date?.ToString("dd/MM/yyyy")</td>
+                        </tr>
+                        <tr>
+                            <td> تاريخ الإدخال </td>
+                            <td>@Model?.ProvisionallySeizedEntity?.InsertDate?.ToString("dd/MM/yyyy")</td>
+                        </tr>
+                        <tr>
+                            <td> تم تنفيذ القرار </td>
+                            <td>
+                                @{
+                                    var checkboxProvisionallySeizedEntityId = Model?.ProvisionallySeizedEntity?.ProvisionallySeizedEntityId;
+                                    var checkboxProvisionallySeizedEntityOriginalId = Model?.ProvisionallySeizedEntity?.ProvisionallySeizedEntityOriginalId;
+                                    var checkboxIsDecisionExecuted = Model?.ExecutedDecision?.IsExecuted ?? false;
+                                }
+                                <label for="checkbox-@checkboxProvisionallySeizedEntityId"></label>
+                                <input type="checkbox" name="checkbox-1" id="checkbox-@checkboxProvisionallySeizedEntityId" decisionOriginalId="@checkboxProvisionallySeizedEntityOriginalId" checked="@checkboxIsDecisionExecuted" @(checkboxIsDecisionExecuted ? "disabled" : "")>
+                            </td>
+                        </tr>
+                        <!--
+                        <tr>
+                            <td> كل الجهات المنفذة </td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td> واقعات القرار </td>
+                            <td></td>
+                        </tr>
+                        -->
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading">شخصية طبيعية </div>
+            <div class="panel-body">
+                <div class="row" style="overflow-x:scroll;">
+                    <table class="table table-hover table-responsive table-striped">
+                        @if (persons == null || persons.Count == 0)
+                        {
+                            <tr>
+                                <td></td>
+                                <td>لايوجد أي بيانات مسترجعة</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            <tr>
+                                <td>الاسم الأول</td>
+                                <td>الكنية</td>
+                                <td>اسم الأب</td>
+                                <td>اسم الأم</td>
+                                <td>تاريخ الميلاد</td>
+                                <td>الرقم الوطني</td>
+                                <td>الجنس</td>
+                                <td>صفة المحجوز عليه</td>
+                                <td>الأموال المنقولة وغير المنقولة</td>
+                                <td>جميع القرارات والوقائع</td>
+                            </tr>
+
+                            @foreach (var person in persons)
+                            {
+                                <tr>
+                                    <td>@person?.RequesterDetail?.Person?.FirstName</td>
+                                    <td>@person?.RequesterDetail?.Person?.LastName</td>
+                                    <td>@person?.RequesterDetail?.Person?.FatherName</td>
+                                    <td>@person?.RequesterDetail?.Person?.MotherName</td>
+                                    <td>@person?.RequesterDetail?.Person?.BirthDate?.ToString("dd/MM/yyyy")</td>
+                                    <td>@person?.RequesterDetail?.Person?.NationalNumber</td>
+                                    <td>@((person?.RequesterDetail?.Person?.Gender ?? false) ? "أنثى" : "ذكر")</td>
+                                    <td>@person?.Characterization?.ArabicName</td>
+                                    <td>@((person?.IsMovablesAndImmovables.HasValue ?? false) ? (person.IsMovablesAndImmovables.Value ? "نعم" : "لا") : "")</td>
+                                    <td><a href='@Url.Action("PersonDetails", "Home", new { ID = person?.RequesterDetail?.Person?.PersonId})'>عرض التفاصيل</a></td>
+                                </tr>
+                            }
+                        }
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading">شخصية اعتبارية </div>
+            <div class="panel-body">
+                <div class="row" style="overflow-x:scroll;">
+                    <table class="table table-hover table-responsive table-striped">
+                        @if (legalPersons == null || legalPersons.Count == 0)
+                        {
+                            <tr>
+                                <td></td>
+                                <td>لايوجد أي بيانات مسترجعة</td>
+                            </tr>
+                        }
+                        else
+                        {
+                    <tr>
+                        <td>اسم الشركة</td>
+                        <td>رقم السجل التجاري</td>
+                        <td>تاريخ السجل التجاري</td>
+                        <td>نوع الشركة</td>
+                        <td>مالك الشركة</td>
+                        <td>الرقم الوطني لمالك الشركة</td>
+                        <td>عنوان الشركة</td>
+                        <td>صفة المحجوز عليه</td>
+                        <td>الأموال المنقولة وغير المنقولة</td>
+                        <td>جميع القرارات والوقائع</td>
+                    </tr>
+
+                            @foreach (var legalPerson in legalPersons)
+                            {
+                                <tr>
+                                    <td>@legalPerson?.RequesterDetail?.PersonLegalPerson?.LegalPerson?.Name</td>
+                                    <td>@legalPerson?.RequesterDetail?.PersonLegalPerson?.LegalPerson?.CompanyRecord</td>
+                                    <td>@legalPerson?.RequesterDetail?.PersonLegalPerson?.LegalPerson?.CompanyRecordDate?.ToString("dd/MM/yyyy")</td>
+                                    <td>@legalPerson?.RequesterDetail?.PersonLegalPerson?.LegalPerson?.CompanyType?.ArabicName</td>
+                                    <td>@legalPerson?.RequesterDetail?.PersonLegalPerson?.Person?.FirstName @legalPerson?.RequesterDetail?.PersonLegalPerson?.Person?.FatherName @legalPerson?.RequesterDetail?.PersonLegalPerson?.Person?.LastName</td>
+                                    <td>@legalPerson?.RequesterDetail?.PersonLegalPerson?.Person?.NationalNumber</td>
+                                    <td>@legalPerson?.RequesterDetail?.PersonLegalPerson?.LegalPerson?.CompanyAddress</td>
+                                    <td>@legalPerson?.Characterization?.ArabicName</td>
+                                    <td>@((legalPerson?.IsMovablesAndImmovables.HasValue ?? false) ? (legalPerson.IsMovablesAndImmovables.Value ? "نعم" : "لا") : "")</td>
+                                    <td><a href='@Url.Action("LegalPersonDetails", "Home", new { personLegalPersonId = legalPerson?.RequesterDetail?.PersonLegalPerson?.PersonLegalPersonId})'>عرض التفاصيل</a></td>
+                                </tr>
+                            }
+                        }
+
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading">مال محدد </div>
+            <div class="panel-body">
+                <div class="row" style="overflow-x:scroll;">
+                    <table class="table table-hover table-responsive table-striped">
+                        @if (determinedMoneyPersons == null || determinedMoneyPersons.Count == 0)
+                        {
+                            <tr>
+                                <td></td>
+                                <td>لايوجد أي بيانات مسترجعة</td>
+                            </tr>
+                        }
+                        else
+                        {
+                        }
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,134 @@
+﻿@model IEnumerable<ReservationPro.Models.Person>
+@{
+    ViewData["Title"] = "SearchPerson";
+
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    int maxPages = (int)ViewData["MaxPages"];
+    //int.TryParse(Context.Request.Query["Count"].ToString(), out int count);
+    int count = (int)ViewData["Count"];
+    int currentPage = (int)ViewData["CurrentPage"];
+    string FirstName = (String)ViewData["FirstName"].ToString();
+    string FatherName=ViewData["FatherName"].ToString();
+    string LastName= ViewData["LastName"].ToString();
+    string MotherName = ViewData["MotherName"].ToString();
+    string nationalNo=ViewData["nationalNo"].ToString();
+    string identityNo=ViewData["identityNo"].ToString();
+}
+}
+    <a href='@Url.Action("GeneralPage", "Home")'><b><u>عودة الى القائمة الرئيسية</u></b></a>
+<form asp-action="SearchPerson" method="get" asp-controller="Home">
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+
+            <div class="panel panel-primary" id="CompanyPanel">
+                <div class="panel-heading">
+                    بحث عن شخصية طبيعية محجوز عليها
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <table class="table table-hover table-responsive table-striped">
+                            <tr>
+                                <td>الاسم الأول</td>
+                                <td><input type="text" name="FirstName" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>الكنية</td>
+                                <td><input type="text" name="LastName" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>اسم الأب</td>
+                                <td><input type="text" name="FatherName" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>اسم الأم</td>
+                                <td><input type="text" name="MotherName" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>الرقم الوطني</td>
+                                <td><input type="text" name="NationalNumber" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                                <td>رقم الهوية</td>
+                                <td><input type="text" name="IdentityNumber" class="form-control" /></td>
+                            </tr>
+                            <tr>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <button type="submit" id="btnSubmit" class="btn btn-primary">بحث</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+</form>
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+
+        <div class="panel panel-primary" id="CompanyPanel">
+            <div class="panel-heading">
+
+            </div>
+            <div class="panel-body">
+                <div class="row">
+                    @if (Model.Count() == 0)
+                    {
+                    <table class="table table-hover table-responsive table-striped">
+                        <tr>
+                            <td></td>
+                            <td>لايوجد أي بيانات مسترجعة</td>
+                        </tr>
+                    </table>
+                    }
+                    else
+                    {
+                    <table class="table table-hover table-responsive table-striped">
+                        <tr>
+                            <td>الاسم</td>
+                            <td>الكنية</td>
+                            <td>اسم الأب</td>
+                            <td>اسم الأم</td>
+                            <td>الجنسية</td>
+                            <td>الرقم الوطني</td>
+                            <td>الجنس</td>
+                            <td>رقم الهوية</td>
+                        </tr>
+                        @foreach (var x in Model)
+                        {
+                            <tr>
+                                <td>@(x?.FirstName) </td>
+                                <td>@(x?.LastName)</td>
+                                <td>@(x?.FatherName)</td>
+                                <td>@(x?.MotherName)</td>
+                                <td>@(x?.Nationality?.ArabicName)</td>
+                                <td>@(x?.NationalNumber)</td>
+                                <td>@(x?.Gender)</td>
+                                <td>@(x?.IdentityNumber)</td>
+
+                                <td>
+                                    <a asp-action="PersonDetails" asp-controller="Home" asp-route-id="@(x.PersonId)">عرض التفاصيل</a>
+                                </td>
+                            </tr>
+                        }
+                    </table>
+                    }
+                </div>
+            </div>
+            <div class="panel-footer">
+                @if (Model.Count() > 0)
+                {
+                    @for (int pageIndex = 1; pageIndex <= maxPages; pageIndex++)
+                    {
+                        <a href='@Url.Action("SearchPerson", "Home", new { Page = pageIndex, Count = count ,FirstName=FirstName,
+                            FatherName=FatherName,LastName=LastName,MotherName=MotherName,nationalNo=nationalNo,identityNo=identityNo})'>@(pageIndex)</a>
+                    }
+                }
+                </div>
+        </div>
+    </div>
+</div>
+

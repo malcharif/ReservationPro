@@ -1,0 +1,129 @@
+﻿@using Microsoft.AspNetCore.Identity
+@model IEnumerable<ApplicationUser>
+
+@inject UserManager<ApplicationUser> UserManager
+
+@{
+    ViewBag.Title = "All Users";
+}
+
+
+<a asp-action="Register" asp-controller="Account"
+   class="btn btn-primary mb-3" style="width:auto">
+    انشاء مستخدم جديد
+</a>
+<div class="row " style="margin-top:30px">
+    <div class="col-md-12">
+        <style>
+            #CompanyPanel .panel-body .row {
+                padding: 10px 0;
+            }
+        </style>
+
+        <div class="panel panel-primary" id="CompanyPanel">
+            <div class="panel-heading">
+                <b style="font-size:large">
+                    قائمة بمستخدمي النظام
+                </b>
+            </div>
+            <div class="panel-body">
+                <div class="row">
+                    @if (Model.Any())
+                    {
+
+                        <table class="table table-hover table-responsive table-striped" dir="rtl">
+
+                            <tr>
+
+                                <td>اسم المستخدم</td>
+                                <td>البريد الالكتروني</td>
+
+                                <td>
+                                    الصلاحية
+                                </td>
+                                <td>
+                                    الفرع
+                                </td>
+                                <td>حالة الحساب</td>
+                                <td>عمليات</td>
+                            </tr>
+                            @foreach (var user in Model)
+                            {
+
+                                <tr>
+
+
+                                    <td>
+                                        @user.UserName
+
+                                    </td>
+                                    <td>
+                                        @user.Email
+                                    </td>
+                                    <td>
+                                        @((await UserManager.GetRolesAsync(user)).FirstOrDefault())
+                                    </td>
+                                    <td>
+                                        @user.BranchesTbl.BranchName
+                                    </td>
+                                    <td>
+                                        @if (@user.IsAccountlock == false)
+                                        {
+                                            <label style="color:green">الحساب مفعل</label>
+                                        }
+                                        else
+                                        {<label style="color:red">الحساب مقفول</label>
+                                        }
+                                    </td>
+
+                                    <td>
+
+                                        <form method="post" asp-action="DeleteUser" asp-route-id="@user.Id">
+
+                                            <a asp-controller="Administration" asp-action="Edituser"
+                                               asp-route-id="@user.Id" class="btn btn-primary">تعديل</a>
+
+                                            <span id="confirmDeleteSpan_@user.Id" style="display:none">
+                                                <span>هل أنت متأكد من أنك تريد الحذف؟</span>
+                                                <button type="submit" class="btn btn-danger">نعم</button>
+                                                <a href="#" class="btn btn-primary"
+                                                   onclick="confirmDelete('@user.Id', false)">لا</a>
+                                            </span>
+                                            <a asp-controller="Administration" asp-action="UnlockUser"
+                                               asp-route-id="@user.Id" class="btn btn-primary">تفعيل</a>
+
+
+                                            <a asp-controller="Administration" asp-action="lockUser"
+                                               asp-route-id="@user.Id" class="btn btn-danger">إيقاف</a>
+
+                                            <span id="deleteSpan_@user.Id">
+                                                <a href="#" class="btn btn-danger"
+                                                   onclick="confirmDelete('@user.Id', true)">حذف</a>
+                                            </span>
+
+
+                                        </form>
+                                    </td>
+
+                                </tr>
+                            }
+                        </table>
+
+                    }
+                </div>
+            </div>
+            <div class="panel-footer">
+                @*<a class="btn btn-primary" style="width:auto"
+                       asp-controller="Account" asp-action="Register">
+                        Add new user
+                    </a>*@
+
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script src="~/js/CustomScript.js"></script>
+}
+
+

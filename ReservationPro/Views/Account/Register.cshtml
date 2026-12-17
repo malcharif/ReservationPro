@@ -1,0 +1,165 @@
+﻿@model ReservationPro.ViewModels.RegisterViewModel
+@{
+    ViewData["Title"] = "User Registration";
+}
+    <div class="row " style="margin-top:30px">
+        <div class="col-md-12">
+            <style>
+                #CompanyPanel .panel-body .row {
+                    padding: 10px 0;
+                }
+            </style>
+            <form id="registerForm" method="post" action='@Url.Action("Register","Account")'>
+                <div class="panel panel-primary" id="CompanyPanel">
+                    <div class="panel-heading">
+                        <b style="font-size:large">
+                            انشاء مستخدم جديد
+                        </b>
+                    </div>
+                    <div class="panel-body">
+                        <div class="row">
+                            <table class="table table-hover table-responsive table-striped" dir="rtl">
+                                <tr>
+                                    <td>
+                                        اسم المستخدم
+                                    </td>
+                                    <td>
+                                        <input asp-for="Username" class="form-control" />
+                                        <span asp-validation-for="Username" class="text-danger"></span>
+
+                                    </td>
+
+                                </tr>
+                                <tr>
+                                    <td>
+                                        البريد الالكتروني
+                                    </td>
+                                    <td>
+                                        <input asp-for="Email" class="form-control" />
+                                        <span asp-validation-for="Email" class="text-danger"></span>
+
+                                    </td>
+
+                                </tr>
+                                <tr>
+                                    <td>
+                                        كلمة المرور
+                                    </td>
+                                    <td>
+                                        <input asp-for="Password" class="form-control" />
+                                        <span asp-validation-for="Password" class="text-danger"></span>
+
+                                    </td>
+
+                                </tr>
+
+                                <tr>
+                                    <td>
+                                        تأكيد كلمة المرور
+                                    </td>
+                                    <td>
+                                        <input asp-for="ConfirmPassword" class="form-control" />
+                                        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+
+                                    </td>
+
+                                </tr>
+
+                                <tr>
+                                    <td>
+                                        فرع المستخدم
+                                    </td>
+                                    <td>
+                                        <select name="BranchID" class="form-control" asp-items="ViewBag.BranchID" dir="rtl">
+                                        </select>
+
+                                    </td>
+
+                                </tr>
+
+                                <tr>
+                                    <td>
+                                        الصلاحية
+                                    </td>
+                                    <td>
+                                        <select name="RoleName" class="form-control" asp-items="ViewBag.RoleName" dir="rtl">
+                                        </select>
+                                        @*<select name="Role" class="form-control" dir="rtl">
+                                    <option value="admin">admin</option>
+                                    <option value="Head_of_Trade_finance">Head_of_Trade_finance</option>
+                                    <option value="Head_of_Deposite">Head_of_Deposite</option>
+                                    <option value="Audit">Audit</option>
+                                    <option value="creator">creator</option>
+                                    <option value="view">view</option>
+                                    <option value="Branch_Manager">Branch_Manager</option>
+                                    <option value="FollowUp_officer">FollowUp_officer</option>
+                                    <option value="Head_of_Retail">Head_of_Retail</option>
+                                    <option value="Compliance">Compliance</option>
+                                    <option value="finance">finance</option>
+                                    <option value="Trade_Finance">Trade_Finance</option>*@
+                                        @*<option value="1">admin</option>
+                                    <option value="10">Head_of_Trade_finance</option>
+                                    <option value="11">Head_of_Deposite</option>
+                                    <option value="12">Audit</option>
+                                    <option value="2">creator</option>
+                                    <option value="3">view</option>
+                                    <option value="4">Branch_Manager</option>
+                                    <option value="5">FollowUp_officer</option>
+                                    <option value="6">Head_of_Retail</option>
+                                    <option value="7">Compliance</option>
+                                    <option value="8">finance</option>
+                                    <option value="9">Trade_Finance</option>*@
+                                        @*</select>*@
+                                    </td>
+                                </tr>
+
+
+                                <tr>
+                                    <td>
+                                        الاسم الأول
+                                    </td>
+                                    <td>
+                                        <input asp-for="FirstName" class="form-control" />
+                                        <span asp-validation-for="FirstName" class="text-danger"></span>
+
+                                    </td>
+
+                                </tr>
+
+                                <tr>
+                                    <td>
+                                        الاسم الأوسط
+                                    </td>
+                                    <td>
+                                        <input asp-for="MiddleName" class="form-control" />
+                                        <span asp-validation-for="MiddleName" class="text-danger"></span>
+
+                                    </td>
+
+                                </tr>
+
+                                <tr>
+                                    <td>
+                                        الاسم الأخير
+                                    </td>
+                                    <td>
+                                        <input asp-for="LastName" class="form-control" />
+                                        <span asp-validation-for="LastName" class="text-danger"></span>
+
+                                    </td>
+
+                                </tr>
+                                <tr>
+                                    <td colspan="2">
+                                        <div asp-validation-summary="All" class="text-danger"></div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">حفظ</button>
+            </form>
+        </div>
+    </div>
