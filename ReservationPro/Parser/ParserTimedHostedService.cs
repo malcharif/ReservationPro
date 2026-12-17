@@ -35,6 +35,8 @@ namespace ReservationPro.Parser
         private static bool _debugIsParsingTimeoutEnabled = true;
 
         private int executionCount = 0;
+        /// 1 while a parse/match cycle is running; prevents overlapping cycles (timer fires every N minutes regardless)
+        private static int _isCycleRunning = 0;
         private Timer _timer;
 
         /// Temp Directory
@@ -92,14 +94,40 @@ namespace ReservationPro.Parser
 
             _logger.LogInformation("Timed Hosted Service is working. Count: {Count}", count);
 
-            // #PARSER perform parsing
+            // DISK/CPU: skip this tick if the previous cycle is still running.
+            // Before this guard, slow parses/fuzzy-matches overlapped and left
+            // orphan copies in SKB_IO/input/parsing_temp.
+            if (Interlocked.CompareExchange(ref _isCycleRunning, 1, 0) != 0)
+            {
+                _logger.LogWarning("Previous parsing cycle still running, skipping this tick.");
+                return;
+            }
+
+            _ = RunCycleAsync();
+        }
+
+        private async Task RunCycleAsync()
+        {
             try
             {
-                _ = ParsePartialJSONAsync(_logger, _configuration);
+                // #PARSER perform parsing
+                await ParsePartialJSONAsync(_logger, _configuration);
             }
             catch (Exception ex)
             {
                 _logger.LogError("ERROR: Could not parse JSON file/s! " + ex.ToString());
+            }
+            finally
+            {
+                try
+                {
+                    ParserTimedHostedServiceHelper.CleanupOldFiles(_logger, _configuration);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError("ERROR: Cleanup of old files failed! " + ex.ToString());
+                }
+                Interlocked.Exchange(ref _isCycleRunning, 0);
             }
         }
 
@@ -475,14 +503,50 @@ namespace ReservationPro.Parser
                 logger.LogInformation($"[Info] #DownloadInputFile Downloading input file... {uri}");
 
                 await client.DownloadFileTaskAsync(uri, tempDownloadedFilePath);
-                // Copy downloaded file to a backup folder on desktop!!!
-                // File.Copy(tempDownloadedFilePath, Path.Combine(@"C:\Users\test\Desktop\ResDecBACKUP", DateTime.Now.Ticks + ".txt"), true);
-                File.Copy(tempDownloadedFilePath, Path.Combine(@"C:\backup\cust-checker\ResDecBACKUP", DateTime.Now.Ticks + ".txt"), true);
             }
             catch (Exception ex)
             {
                 logger.LogError($"[Error] #DownloadInputFile Could not download input file {ex.ToString()}");
                 return;
+            }
+
+            // DISK: the API is polled every few minutes and usually returns the same
+            // content. Previously every poll was stored twice (downloaded + backup)
+            // forever. Drop the download if it is identical to the latest stored file.
+            try
+            {
+                var newHash = CalculateFileHash(tempDownloadedFilePath);
+                var latestStored = new DirectoryInfo(SKBConfiguration.PartialJSONInputFilesDirectory)
+                    .GetFiles(SKBConfiguration.PartialJSONInputFileSearchPattern)
+                    .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .FirstOrDefault();
+                if (latestStored != null && CalculateFileHash(latestStored.FullName) == newHash)
+                {
+                    logger.LogInformation($"[Info] #DownloadInputFile Downloaded content unchanged since {latestStored.Name}, discarding duplicate.");
+                    DeleteTempFile(tempDownloadedFilePath, logger);
+                    SKBAppConfiguration.SetLastInputFileDownloadDateUTC(toDate.AddHours(-24).ToUniversalTime());
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning($"[Warning] #DownloadInputFile Could not compare with previous download {ex}");
+            }
+
+            // Optional backup copy (SKBApp:DownloadBackupDirectory, empty = disabled).
+            // Old backups are removed by CleanupOldFiles after SKBApp:RetentionDays.
+            var backupDirectory = configuration["SKBApp:DownloadBackupDirectory"];
+            if (!String.IsNullOrWhiteSpace(backupDirectory))
+            {
+                try
+                {
+                    Directory.CreateDirectory(backupDirectory);
+                    File.Copy(tempDownloadedFilePath, Path.Combine(backupDirectory, DateTime.Now.Ticks + ".txt"), true);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning($"[Warning] #DownloadInputFile Could not write backup copy {ex}");
+                }
             }
 
             // Extract FileName
@@ -530,6 +594,55 @@ namespace ReservationPro.Parser
             // Set config
             // Fixes a bug where if we set the "toDate" to today, then today's decisions are not included ((THIS BUGFIX INCLUDE TWO MODIFICATIONS, THIS IS #2))
             SKBAppConfiguration.SetLastInputFileDownloadDateUTC(toDate.AddHours(-24).ToUniversalTime());
+        }
+
+        /// DISK: delete runtime files that were previously kept forever.
+        /// - downloaded inputs + backup copies older than SKBApp:RetentionDays (default 30)
+        /// - parsing/download temp files and exported CSVs older than 1 day
+        static public void CleanupOldFiles(ILogger logger, IConfiguration configuration)
+        {
+            var retentionDays = 30;
+            if (int.TryParse(configuration["SKBApp:RetentionDays"], out var configuredDays) && configuredDays > 0)
+            {
+                retentionDays = configuredDays;
+            }
+
+            DeleteFilesOlderThan(SKBConfiguration.PartialJSONInputFilesDirectory, TimeSpan.FromDays(retentionDays), logger);
+            DeleteFilesOlderThan(configuration["SKBApp:DownloadBackupDirectory"], TimeSpan.FromDays(retentionDays), logger);
+            DeleteFilesOlderThan(SKBConfiguration.TemporaryParsingDirectory, TimeSpan.FromDays(1), logger);
+            DeleteFilesOlderThan(SKBConfiguration.TemporaryDownloadDirectory, TimeSpan.FromDays(1), logger);
+            DeleteFilesOlderThan(SKBConfiguration.CsvWritingOutputDirectory, TimeSpan.FromDays(1), logger);
+        }
+
+        static private void DeleteFilesOlderThan(string directory, TimeSpan maxAge, ILogger logger)
+        {
+            if (String.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+            {
+                return;
+            }
+
+            var cutoff = DateTime.UtcNow - maxAge;
+            var deleted = 0;
+            foreach (var file in new DirectoryInfo(directory).EnumerateFiles())
+            {
+                if (file.LastWriteTimeUtc >= cutoff)
+                {
+                    continue;
+                }
+                try
+                {
+                    file.Delete();
+                    deleted++;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning($"[Warning] Cleanup could not delete {file.FullName}: {ex.Message}");
+                }
+            }
+            if (deleted > 0)
+            {
+                logger.LogInformation($"[Info] Cleanup deleted {deleted} file(s) older than {maxAge.TotalDays} day(s) from {directory}");
+            }
         }
 
         static public FileInfo EncodeFileToUTF8TempFileForParsing(FileInfo originalFileInfo, bool shouldReadInputFileWithUTF8Encoding)

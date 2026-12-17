@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -112,7 +112,8 @@ namespace ReservationPro.Controllers
             var bankCustomers = SKBFuzzyMatcher.FetchMatchResults(appDb, _logger);//appDb.BankCustomers.Take(5).ToList();
             var csvFilePath = parser.WriteToFile(bankCustomers);
 
-            Stream stream = new FileStream(csvFilePath, FileMode.Open, FileAccess.Read);
+            // DISK: the export is regenerated on every request; delete it once streamed
+            Stream stream = new FileStream(csvFilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, FileOptions.DeleteOnClose);
 
             if (stream == null)
             {
