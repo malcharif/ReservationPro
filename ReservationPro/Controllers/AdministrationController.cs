@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -54,16 +54,15 @@ namespace ReservationPro.Controllers
         {
             var us = db.Users.SingleOrDefault(x => x.Id == Id);
 
-            if (Id != null)
+            // (previously crashed with NullReferenceException for an unknown Id)
+            if (us != null && us.IsAccountlock)
             {
-                if (us.IsAccountlock == true)
-                {
-                    us.IsAccountlock = false;
-                    db.Entry(us).State = EntityState.Modified;
-                    db.SaveChanges();
-
-                }
-
+                us.IsAccountlock = false;
+                // also clear any automatic lockout from failed logins
+                us.LockoutEnd = null;
+                us.AccessFailedCount = 0;
+                db.SaveChanges();
+                logger.LogWarning("User {Target} unlocked by {Admin}", us.UserName, User.Identity?.Name);
             }
 
             return RedirectToAction("ListUsers");
@@ -76,16 +75,15 @@ namespace ReservationPro.Controllers
         {
             var us = db.Users.SingleOrDefault(x => x.Id == Id);
 
-            if (Id != null)
+            if (us != null && !us.IsAccountlock && !IsCurrentUser(us.Id))
             {
-                if (us.IsAccountlock == false)
-                {
-                    us.IsAccountlock = true;
-                    db.Entry(us).State = EntityState.Modified;
-                    db.SaveChanges();
-
-                }
-
+                us.IsAccountlock = true;
+                // SECURITY: rotate the security stamp so the user's open sessions are
+                // rejected within the validation interval (5 min). Before, a locked
+                // user stayed logged in until the cookie expired.
+                us.SecurityStamp = Guid.NewGuid().ToString();
+                db.SaveChanges();
+                logger.LogWarning("User {Target} locked by {Admin}", us.UserName, User.Identity?.Name);
             }
 
             //return View(us);
@@ -143,7 +141,7 @@ namespace ReservationPro.Controllers
                 ViewBag.ErrorMessage = $"Role with Id = {id} cannot be found";
                 return RedirectToAction("ErrorPage", "Account", new { Msg = "لايوجد صلاحية معرفة" });
 
-                // return View("NotFound");
+                // return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
             }
 
             var model = new EditRoleViewModel
@@ -212,7 +210,7 @@ namespace ReservationPro.Controllers
             if (role == null)
             {
                 ViewBag.ErrorMessage = $"Role with Id = {roleId} cannot be found";
-                return View("NotFound");
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
             }
 
             var model = new List<UserRoleViewModel>();
@@ -249,12 +247,21 @@ namespace ReservationPro.Controllers
             if (role == null)
             {
                 ViewBag.ErrorMessage = $"Role with Id = {roleId} cannot be found";
-                return View("NotFound");
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
             }
 
             for (int i = 0; i < model.Count; i++)
             {
                 var user = await userManager.FindByIdAsync(model[i].UserId);
+                if (user == null)
+                {
+                    continue;
+                }
+                // an admin cannot remove their own admin role (would lock everyone out)
+                if (!model[i].IsSelected && role.Name == "admin" && IsCurrentUser(user.Id))
+                {
+                    continue;
+                }
 
                 IdentityResult result = null;
 
@@ -292,7 +299,7 @@ namespace ReservationPro.Controllers
             if (user == null)
             {
                 ViewBag.ErrorMessage = $"User with Id = {id} cannot be found";
-                return View("NotFound");
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
             }
 
             // GetClaimsAsync retunrs the list of user Claims
@@ -327,7 +334,7 @@ namespace ReservationPro.Controllers
             if (user == null)
             {
                 ViewBag.ErrorMessage = $"User with Id = {model.Id} cannot be found";
-                return View("NotFound");
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
             }
             else
             {
@@ -349,6 +356,7 @@ namespace ReservationPro.Controllers
                     ModelState.AddModelError("", error.Description);
                 }
 
+                ViewData["BranchID"] = new SelectList(db.BranchesTbls, "BranchID", "BranchName");
                 return View(model);
             }
         }
@@ -362,23 +370,25 @@ namespace ReservationPro.Controllers
             if (user == null)
             {
                 ViewBag.ErrorMessage = $"User with Id = {id} cannot be found";
-                return View("NotFound");
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
             }
             else
             {
+                if (IsCurrentUser(user.Id))
+                {
+                    return RedirectToAction("ErrorPage", "Account", new { Msg = "لا يمكن حذف حسابك الحالي" });
+                }
+
                 var result = await userManager.DeleteAsync(user);
 
                 if (result.Succeeded)
                 {
+                    logger.LogWarning("User {Target} deleted by {Admin}", user.UserName, User.Identity?.Name);
                     return RedirectToAction("ListUsers");
                 }
 
-                foreach (var error in result.Errors)
-                {
-                    ModelState.AddModelError("", error.Description);
-                }
-
-                return View("ListUsers");
+                // (previously returned View("ListUsers") with no model, which crashed)
+                return RedirectToAction("ErrorPage", "Account", new { Msg = string.Join(" ", result.Errors.Select(e => e.Description)) });
             }
         }
         [HttpPost]
@@ -389,7 +399,7 @@ namespace ReservationPro.Controllers
             if (role == null)
             {
                 ViewBag.ErrorMessage = $"Role with Id = {id} cannot be found";
-                return View("NotFound");
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
             }
             else
             {
@@ -402,21 +412,14 @@ namespace ReservationPro.Controllers
                         return RedirectToAction("ListRoles");
                     }
 
-                    foreach (var error in result.Errors)
-                    {
-                        ModelState.AddModelError("", error.Description);
-                    }
-
-                    return View("ListRoles");
+                    return RedirectToAction("ErrorPage", "Account", new { Msg = string.Join(" ", result.Errors.Select(e => e.Description)) });
                 }
                 // If the exception is DbUpdateException, we know we are not able to
                 // delete the role as there are users in the role being deleted
                 catch (DbUpdateException ex)
                 {
                     logger.LogError($"Exception Occured : {ex}");
-                    ViewBag.ErrorTitle = $"{role.Name} role is in use";
-                    ViewBag.ErrorMessage = $"{role.Name} role cannot be deleted as there are users in this role. If you want to delete this role, please remove the users from the role and then try to delete";
-                    return View("Error");
+                    return RedirectToAction("ErrorPage", "Account", new { Msg = $"لا يمكن حذف الصلاحية {role.Name} لأنها مرتبطة بمستخدمين. أزل المستخدمين منها أولاً" });
                 }
             }
         }
@@ -435,7 +438,7 @@ namespace ReservationPro.Controllers
             if (user == null)
             {
                 ViewBag.ErrorMessage = $"User with Id = {userId} cannot be found";
-                return View("NotFound");
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
             }
 
             var model = new List<UserRolesViewModel>();
@@ -476,7 +479,13 @@ namespace ReservationPro.Controllers
             if (user == null)
             {
                 ViewBag.ErrorMessage = $"User with Id = {userId} cannot be found";
-                return View("NotFound");
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "العنصر المطلوب غير موجود" });
+            }
+
+            // an admin cannot remove their own admin role (would lock everyone out)
+            if (IsCurrentUser(user.Id) && !model.Any(x => x.IsSelected && x.RoleName == "admin"))
+            {
+                return RedirectToAction("ErrorPage", "Account", new { Msg = "لا يمكنك إزالة صلاحية المدير عن حسابك الحالي" });
             }
 
             var roles = await userManager.GetRolesAsync(user);
@@ -497,7 +506,16 @@ namespace ReservationPro.Controllers
                 return View(model);
             }
 
+            // roles changed: end the user's other sessions so new permissions apply
+            await userManager.UpdateSecurityStampAsync(user);
+            logger.LogWarning("Roles of {Target} changed by {Admin}", user.UserName, User.Identity?.Name);
+
             return RedirectToAction("EditUser", new { Id = userId });
+        }
+
+        private bool IsCurrentUser(string userId)
+        {
+            return userId == userManager.GetUserId(User);
         }
 
 

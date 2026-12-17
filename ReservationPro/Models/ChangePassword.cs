@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
@@ -8,7 +8,7 @@ namespace ReservationPro.Models
 {
     public class ChangePassword
     {
-        [Required]
+        // Ignored by the controller (the signed-in user is used); kept so the existing form still binds.
         public string UserId { get; set; }
         [Required, DataType(DataType.Password)]
         public string OldPassword { get; set; }
