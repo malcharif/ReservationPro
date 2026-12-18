@@ -93,7 +93,11 @@ namespace ReservationPro.Search
             var exact = " " + spaced + " ";
             var prefix = " " + spaced;
             return q
-                .OrderByDescending(p => p.SearchFullName == exact ? 3 : p.SearchFullName.StartsWith(exact) ? 2 : p.SearchFullName.Contains(prefix) ? 1 : 0)
+                .OrderByDescending(p => p.SearchFullName == exact ? 5
+                    : p.SearchFullName.StartsWith(exact) ? 4
+                    : p.SearchFullName.StartsWith(prefix) ? 3   // "احم" → first name "أحمد" before father/family "أحمد"
+                    : p.SearchFullName.Contains(exact) ? 2
+                    : p.SearchFullName.Contains(prefix) ? 1 : 0)
                 .ThenBy(p => p.FirstName).ThenBy(p => p.FatherName).ThenBy(p => p.LastName)
                 .ThenBy(p => p.PersonId);
         }

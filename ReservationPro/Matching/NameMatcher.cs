@@ -107,6 +107,7 @@ namespace ReservationPro.Matching
             public List<string> FatherTokens;    // explicit customer FatherName column
             public bool IsCompany;
             public List<string> CompanyTokens;
+            public List<List<string>> PersonSegments; // each person written in AgentName, tokens in order
         }
 
         private static readonly HashSet<string> CompanyStopWords = new HashSet<string>(StringComparer.Ordinal)
@@ -127,6 +128,8 @@ namespace ReservationPro.Matching
         // key of each customer's RAREST name token → customers (used by rule B)
         private readonly Dictionary<string, List<int>> _signaturePostings = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         private readonly Dictionary<string, List<int>> _companyPostings = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _companyWordFrequency = new Dictionary<string, int>(StringComparer.Ordinal);
+        private int CompanyWordFrequency(string t) => _companyWordFrequency.TryGetValue(ArabicNormalizer.StripDefiniteArticle(t), out var n) ? n : 0;
         private readonly Dictionary<string, List<int>> _nationalNumbers = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         private readonly Dictionary<string, List<int>> _familyNumbers = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         private readonly Dictionary<string, List<int>> _passportNumbers = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -163,6 +166,7 @@ namespace ReservationPro.Matching
                     FatherTokens = fatherTokens,
                     IsCompany = isCompany,
                     CompanyTokens = isCompany ? CompanyTokensOf(string.IsNullOrWhiteSpace(c.CompanyName) ? c.AgentName : c.CompanyName) : CompanyTokensOf(c.AgentName),
+                    PersonSegments = PersonSegmentsOf(c.AgentName),
                 };
                 var idx = _customers.Count;
                 _customers.Add(ic);
@@ -175,6 +179,13 @@ namespace ReservationPro.Matching
                 foreach (var t in ic.CompanyTokens)
                 {
                     foreach (var key in IndexKeys(t)) AddPosting(_companyPostings, key, idx);
+                }
+                if (isCompany)
+                {
+                    foreach (var t in ic.CompanyTokens.Select(ArabicNormalizer.StripDefiniteArticle).Distinct())
+                    {
+                        _companyWordFrequency[t] = _companyWordFrequency.TryGetValue(t, out var cn) ? cn + 1 : 1;
+                    }
                 }
 
                 AddIdentifier(_nationalNumbers, c.NationalNumber, idx);
@@ -210,87 +221,255 @@ namespace ReservationPro.Matching
             ProbeIdentifier(hits, _otherDocuments, p.IdentityNumber, MatchKind.TemporaryCardNumber, "رقم الهوية = رقم وثيقة العميل", display, p.OriginalPersonId, minLength: 6);
             ProbeIdentifier(hits, _nationalNumbers, p.IdentityNumber, MatchKind.NationalNumber, "رقم الهوية = الرقم الوطني للعميل", display, p.OriginalPersonId, minLength: 8);
 
-            // 2. names
+            // 2. names — positional: the bank writes "first [father...] family", the decision has the three fields.
             var first = ArabicNormalizer.NameTokens(p.FirstName);
             var father = ArabicNormalizer.NameTokens(p.FatherName);
             var last = ArabicNormalizer.NameTokens(p.LastName);
             var all = new List<string>();
             all.AddRange(first); all.AddRange(father); all.AddRange(last);
-            if (all.Count == 0) return hits.Values.ToList();
+            if (all.Count < 2) return hits.Values.ToList();
 
             if (first.Count == 0 || last.Count == 0)
             {
-                // incomplete record (e.g. whole name in one field): every word must be present
-                if (all.Count >= 2)
+                // incomplete record (whole name in one field): same first word and same last word
+                foreach (var idx in Candidates(_tokenPostings, new[] { all[all.Count - 1] }))
                 {
-                    foreach (var idx in Candidates(_tokenPostings, Rarest(all)))
+                    var c = _customers[idx];
+                    foreach (var seg in c.PersonSegments)
                     {
-                        var c = _customers[idx];
-                        if (all.All(t => TokenIn(t, c)))
+                        if (seg.Count >= 2 && Similar(seg[0], all[0]) && Similar(seg[seg.Count - 1], all[all.Count - 1]))
                         {
-                            AddHit(hits, idx, MatchKind.Name, 85, "كل كلمات الاسم موجودة في اسم العميل", display, p.OriginalPersonId);
+                            AddHit(hits, idx, MatchKind.Name, 80, "الاسم الأول + الكنية (اسم القرار غير مفصّل)", display, p.OriginalPersonId);
+                            break;
                         }
                     }
                 }
-            }
-            else
-            {
-                // Rule A: candidates through the family name (rarer than first names)
-                foreach (var idx in Candidates(_tokenPostings, last))
-                {
-                    var c = _customers[idx];
-                    if (!last.Any(t => t.Length >= 2 && TokenIn(t, c))) continue;
-                    if (!MultiTokenIn(first, c)) continue;
-
-                    // customer has an explicit, different father name → different person
-                    if (FatherConflict(father, c)) continue;
-                    var fatherFound = father.Count > 0 && MultiTokenIn(father, c);
-                    var exact = first.All(t => c.NameTokenSet.Contains(t)) && last.All(t => c.NameTokenSet.Contains(t));
-                    int score;
-                    string reason;
-                    if (fatherFound)
-                    {
-                        score = exact ? 95 : 88;
-                        reason = "الاسم الأول + اسم الأب + الكنية";
-                    }
-                    else
-                    {
-                        score = exact ? 85 : 78;
-                        reason = "الاسم الأول + الكنية";
-                    }
-                    if (!exact) reason += " (مع اختلاف إملائي بسيط)";
-                    AddHit(hits, idx, MatchKind.Name, score, reason, display, p.OriginalPersonId);
-                }
+                return hits.Values.ToList();
             }
 
-            // Rule B: the customer's (shorter) name is fully contained in the decision name.
-            // Rule B': the decision name (≥ 2 words) is fully contained in the customer's name.
-            var personFormSet = new HashSet<string>(all.SelectMany(TokenForms), StringComparer.Ordinal);
-            foreach (var idx in Candidates(_signaturePostings, all))
+            var candidates = Candidates(_tokenPostings, last.Concat(father.Take(1))).ToList();
+            foreach (var idx in candidates)
             {
-                if (hits.TryGetValue(idx, out var existing) && (existing.Kind & MatchKind.Name) != 0) continue;
                 var c = _customers[idx];
-                if (FatherConflict(father, c)) continue;
-                if (c.AgentNameTokens.Count >= 2 && c.AgentNameTokens.All(t => TokenInSet(t, personFormSet)))
+                var bestScore = 0;
+                string bestReason = null;
+                for (var si = 0; si < c.PersonSegments.Count; si++)
                 {
-                    AddHit(hits, idx, MatchKind.Name, 75, "اسم العميل موجود بالكامل ضمن الاسم في القرار", display, p.OriginalPersonId);
+                    var seg = c.PersonSegments[si];
+                    var fatherColumn = si == 0 ? c.FatherTokens : new List<string>();
+                    var r = MatchSegment(seg, fatherColumn, first, father, last, allowWithoutFamily: si == 0);
+                    if (r.score > bestScore) { bestScore = r.score; bestReason = r.reason; }
                 }
-            }
-            if (all.Count >= 2)
-            {
-                foreach (var idx in Candidates(_tokenPostings, Rarest(all)))
+                if (bestScore > 0)
                 {
-                    if (hits.TryGetValue(idx, out var existing) && (existing.Kind & MatchKind.Name) != 0) continue;
-                    var c = _customers[idx];
-                    if (FatherConflict(father, c)) continue;
-                    if (all.All(t => TokenIn(t, c)))
-                    {
-                        AddHit(hits, idx, MatchKind.Name, 80, "كل كلمات الاسم في القرار موجودة في اسم العميل", display, p.OriginalPersonId);
-                    }
+                    AddHit(hits, idx, MatchKind.Name, bestScore, bestReason, display, p.OriginalPersonId);
                 }
             }
 
             return hits.Values.ToList();
+        }
+
+        /// One person of a customer against a decision person.
+        ///  A. first name at the start, family name at the end, father (if both sides have one) agrees → 95 / 88 typo
+        ///  A'. first + family agree and the customer has no father at all                              → 85 / 78 typo
+        ///  B. the customer has only two words = decision first + father (family missing at the bank)    → 75
+        private static (int score, string reason) MatchSegment(List<string> seg, List<string> fatherColumn, List<string> first, List<string> father, List<string> last, bool allowWithoutFamily)
+        {
+            if (seg.Count < 2) return (0, null);
+
+            var firstLen = PrefixMatch(seg, 0, first, out var firstExact);
+            if (firstLen > 0)
+            {
+                var lastLen = SuffixMatch(seg, firstLen, last, out var lastExact);
+                if (lastLen > 0)
+                {
+                    var middle = seg.GetRange(firstLen, seg.Count - firstLen - lastLen);
+                    var customerFather = middle.Count > 0 ? middle : fatherColumn;
+                    var exact = firstExact && lastExact;
+                    if (customerFather.Count == 0 || father.Count == 0)
+                    {
+                        return (exact ? 85 : 78, "الاسم الأول + الكنية" + (exact ? "" : " (مع اختلاف إملائي بسيط)"));
+                    }
+                    // the name as written wins over the father column when both exist
+                    if (FatherAgrees(father, customerFather))
+                    {
+                        return (exact ? 95 : 88, "الاسم الأول + اسم الأب + الكنية" + (exact ? "" : " (مع اختلاف إملائي بسيط)"));
+                    }
+                    return (0, null); // same first and family name, different father: a different person
+                }
+
+                // B. bank record without family name: "معتز نذير" = decision "معتز" + father "نذير"
+                if (allowWithoutFamily && father.Count > 0 && seg.Count - firstLen <= father.Count + 1 && seg.Count - firstLen >= 1)
+                {
+                    var rest = seg.GetRange(firstLen, seg.Count - firstLen);
+                    if (rest.Count <= father.Count && PrefixMatch(rest, 0, father, out _) == rest.Count)
+                    {
+                        return (75, "الاسم الأول + اسم الأب (العميل بدون كنية)");
+                    }
+                }
+            }
+            return (0, null);
+        }
+
+        /// Number of customer words (from <paramref name="start"/>) matching the decision words in order; 0 = no match.
+        /// Handles compound names written attached or detached ("محمد خير" = "محمدخير").
+        private static int PrefixMatch(List<string> seg, int start, List<string> words, out bool exact)
+        {
+            exact = true;
+            if (words.Count == 0 || start >= seg.Count) return 0;
+            if (seg.Count - start >= words.Count)
+            {
+                var ok = true;
+                for (var i = 0; i < words.Count && ok; i++)
+                {
+                    if (seg[start + i] == words[i] || Forms(seg[start + i]).Overlaps(Forms(words[i]))) continue;
+                    if (Similar(seg[start + i], words[i])) { exact = false; continue; }
+                    ok = false;
+                }
+                if (ok) return words.Count;
+            }
+            exact = true;
+            var target = string.Concat(words);
+            var acc = "";
+            for (var i = start; i < seg.Count && i < start + 3; i++)
+            {
+                acc += seg[i];
+                if (acc == target) return i - start + 1;
+                if (acc.Length >= target.Length) break;
+            }
+            return 0;
+        }
+
+        /// Number of customer words at the END of the name matching the decision family name; 0 = no match.
+        /// The family name must not overlap the first name. A decision family name of several words
+        /// ("قدور الباب") also matches when the bank kept only its first or last word.
+        private static int SuffixMatch(List<string> seg, int minStart, List<string> words, out bool exact)
+        {
+            exact = true;
+            var available = seg.Count - minStart;
+            if (words.Count == 0 || available <= 0) return 0;
+            if (available >= words.Count)
+            {
+                var start = seg.Count - words.Count;
+                var ok = true;
+                var ex = true;
+                for (var i = 0; i < words.Count && ok; i++)
+                {
+                    if (seg[start + i] == words[i] || Forms(seg[start + i]).Overlaps(Forms(words[i]))) continue;
+                    if (Similar(seg[start + i], words[i])) { ex = false; continue; }
+                    ok = false;
+                }
+                if (ok) { exact = ex; return words.Count; }
+            }
+            var target = string.Concat(words);
+            var acc = "";
+            for (var i = seg.Count - 1; i >= minStart && i >= seg.Count - 3; i--)
+            {
+                acc = seg[i] + acc;
+                if (acc == target) return seg.Count - i;
+                if (acc.Length >= target.Length) break;
+            }
+            if (words.Count > 1)
+            {
+                var lastWord = seg[seg.Count - 1];
+                if (Similar(lastWord, words[words.Count - 1]) || Similar(lastWord, words[0]))
+                {
+                    exact = false;
+                    return 1;
+                }
+            }
+            return 0;
+        }
+
+        private static bool FatherAgrees(List<string> decisionFather, List<string> customerFather)
+        {
+            if (PrefixMatch(customerFather, 0, decisionFather, out _) > 0) return true;
+            if (PrefixMatch(decisionFather, 0, customerFather, out _) > 0) return true;
+            // spelling variants of short names ("اسحق"/"اسحاق", "ديب"/"ديبو")
+            return SimilarShortWord(decisionFather[0], customerFather[0]);
+        }
+
+        private static HashSet<string> Forms(string t) => new HashSet<string>(TokenForms(t), StringComparer.Ordinal);
+
+        private static bool Similar(string a, string b)
+        {
+            if (a == b) return true;
+            foreach (var x in TokenForms(a))
+            {
+                foreach (var y in TokenForms(b))
+                {
+                    if (x == y) return true;
+                    if (x.Length >= 5 && y.Length >= 5 && Math.Abs(x.Length - y.Length) <= 1 && ArabicNormalizer.EditDistance(x, y, 1) <= 1) return true;
+                }
+            }
+            return false;
+        }
+
+        private static readonly HashSet<string> Titles = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "د", "دكتور", "الدكتور", "دكتوره", "الدكتوره", "م", "مهندس", "المهندس", "مهندسه", "المهندسه", "السيد", "السيده", "سيد", "سيده", "المحامي", "محامي", "الاستاذ", "استاذ",
+        };
+
+        private static readonly string[] SegmentSeparators = { "و/او", "و / او", "و/ او", "و /او", "او/و", "/", "\\", "|", ",", "،", "؛", ";", " - ", "(", ")" };
+
+        // words after which the owner / guardian / partner names start ("مؤسسة النور للتجارة لصاحبها سامر سامر")
+        private static readonly string[] OwnerMarkers = { "لصاحبها", "لصاحبيها", "لصاحبه", "لصاحبيه", "لمالكها", "لمالكيها", "لمالكه", "بولايه", "بوصايه", "بوكاله", "وكيله", "وكيلها" };
+
+        /// Splits an AgentName into the persons written in it and drops titles:
+        ///  - joint holders: "أ و/أو ب", "أ / ب", "أ و ب", "أ وب" (و attached to the next name),
+        ///  - owners inside trade names: "مؤسسة ... لصاحبها أ", "شركة أ و ب / ...",
+        ///  - "فادي الحداد بن جورج" = first "فادي", father "جورج", family "الحداد".
+        /// Extra segments can only add candidates: each one still needs first name AND family name in place.
+        private static List<List<string>> PersonSegmentsOf(string agentName)
+        {
+            var result = new List<List<string>>();
+            if (string.IsNullOrWhiteSpace(agentName)) return result;
+            // Normalize() turns punctuation into spaces, so split on the raw text first
+            var raw = agentName.Replace("أو", "او");
+            foreach (var sep in SegmentSeparators) raw = raw.Replace(sep, "\u0002");
+            foreach (var part in raw.Split('\u0002'))
+            {
+                var words = ArabicNormalizer.Normalize(part).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+                // "X Y بن Z" → "X Z Y" (first, father, family)
+                var bin = words.FindIndex(w => w == "بن" || w == "ابن" || w == "بنت");
+                if (bin >= 2 && bin < words.Count - 1)
+                {
+                    var reordered = new List<string> { words[0] };
+                    reordered.AddRange(words.Skip(bin + 1));
+                    reordered.AddRange(words.Skip(1).Take(bin - 1));
+                    words = reordered;
+                }
+                var tokens = ArabicNormalizer.NameTokens(string.Join(" ", words))
+                    .Where(t => !Titles.Contains(t) && !t.All(char.IsDigit)).ToList();
+
+                var isCompanyPart = tokens.Any(t => CompanyKeywords.Contains(t));
+                // the part as written is always kept (a name may itself start with "و": "وليد", "وسيم")
+                if (!isCompanyPart && tokens.Count > 0 && !tokens.Any(t => t == "و" || t == "او" || OwnerMarkers.Contains(t))) result.Add(new List<string>(tokens));
+                var current = new List<string>();
+                void Flush()
+                {
+                    if (current.Count > 0) result.Add(current);
+                    current = new List<string>();
+                }
+                foreach (var t in tokens)
+                {
+                    if (t == "و" || t == "او" || OwnerMarkers.Contains(t)) { Flush(); continue; }
+                    if (isCompanyPart && (CompanyKeywords.Contains(t) || CompanyStopWords.Contains(t) || t.StartsWith("لل", StringComparison.Ordinal) || t == "وشركاه" || t == "وشركاهم")) { Flush(); continue; }
+                    // "قروشان ومحمد ..." : a word glued to "و" may start the next holder
+                    if (current.Count >= (isCompanyPart ? 2 : 3) && t.Length >= 4 && t[0] == 'و' && !t.StartsWith("ولي", StringComparison.Ordinal))
+                    {
+                        Flush();
+                        current.Add(t.Substring(1));
+                        continue;
+                    }
+                    current.Add(t);
+                }
+                Flush();
+            }
+            // same person reached twice (whole part + split part): keep one, so the father column stays on the first holder
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            result.RemoveAll(seg => seg.Count == 0 || !seen.Add(string.Join(" ", seg)));
+            return result;
         }
 
         public List<MatchHit> MatchPassport(DecisionPassportRecord p)
@@ -323,7 +502,8 @@ namespace ReservationPro.Matching
                 if (!shorter.All(t => TokenInSet(t, longerForms))) continue;
 
                 // a single word is only enough when the customer is a company and the word is specific
-                if (shorter.Count == 1 && (!c.IsCompany || shorter[0].Length < 4)) continue;
+                // generic words ("المتحده", "العربيه", "الوطنيه") appear in many company names: one such word is not enough
+                if (shorter.Count == 1 && (!c.IsCompany || shorter[0].Length < 4 || (longer.Count > 1 && CompanyWordFrequency(shorter[0]) > 3))) continue;
                 var score = shorter.Count == longer.Count ? 90 : 75;
                 AddHit(hits, idx, MatchKind.CompanyName, score, "اسم الشركة", display, null, originalLegalPersonId: company.OriginalLegalPersonId);
             }
@@ -420,11 +600,15 @@ namespace ReservationPro.Matching
             return true;
         }
 
+        /// Spelling variants of the same short first name: "اسحق"/"اسحاق", "ابرهيم"/"ابراهيم", "ديب"/"ديبو".
+        /// Distinct names that differ by one letter ("محمد"/"محمود", "حسن"/"حسين") are NOT similar.
         private static bool SimilarShortWord(string a, string b)
         {
-            if (a.Length < 3 || b.Length < 3) return a == b;
-            if (a.StartsWith(b, StringComparison.Ordinal) || b.StartsWith(a, StringComparison.Ordinal)) return true;
-            return Math.Abs(a.Length - b.Length) <= 1 && ArabicNormalizer.EditDistance(a, b, 1) <= 1;
+            if (a == b) return true;
+            static string Skeleton(string w) => w.Length <= 1 ? w : w[0] + w.Substring(1).Replace("ا", "");
+            if (Skeleton(a) == Skeleton(b)) return true;
+            if (a.Length <= 4 && b.Length <= 4 && (a + "و" == b || b + "و" == a)) return true;
+            return false;
         }
 
         private static bool TokenIn(string t, IndexedCustomer c) => TokenInSet(t, c.NameTokenSet);

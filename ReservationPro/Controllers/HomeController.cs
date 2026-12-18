@@ -155,7 +155,10 @@ namespace ReservationPro.Controllers
             }
 
             var rankText = Search.SearchQueries.HasText(q) ? q : string.Join(" ", new[] { FirstName, FatherName, LastName }.Where(Search.SearchQueries.HasText));
-            var total = doSearchFilterExist ? SearchedPerson.Count() : 0;
+            // one row per person: the national system repeats the same person (same original id) in every decision
+            var representativeIds = SearchedPerson.GroupBy(p => p.OriginalPersonId ?? -p.PersonId).Select(g => g.Min(x => x.PersonId));
+            var distinctPersons = dataDb.Person.AsNoTracking().Where(p => representativeIds.Contains(p.PersonId));
+            var total = doSearchFilterExist ? distinctPersons.Count() : 0;
 
             ViewData["Count"] = Count;
             ViewData["MaxPages"] = Search.SearchQueries.PageCount(total, Count);
@@ -173,10 +176,17 @@ namespace ReservationPro.Controllers
             {
                 return View(new List<Person>());
             }
-            var result = Search.SearchQueries.RankByName(SearchedPerson, rankText)
+            var result = Search.SearchQueries.RankByName(distinctPersons, rankText)
                 .Skip((page - 1) * Count).Take(Count)
                 .Include(p => p.Nationality)
                 .ToList();
+            var originalIds = result.Where(p => p.OriginalPersonId.HasValue).Select(p => p.OriginalPersonId.Value).Distinct().ToList();
+            var decisionCounts = dataDb.Person.AsNoTracking()
+                .Where(p => p.OriginalPersonId != null && originalIds.Contains(p.OriginalPersonId.Value))
+                .GroupBy(p => p.OriginalPersonId.Value).Select(g => new { g.Key, N = g.Count() })
+                .ToDictionary(x => x.Key, x => x.N);
+            ViewData["DecisionCounts"] = result.ToDictionary(p => p.PersonId ?? 0,
+                p => p.OriginalPersonId.HasValue && decisionCounts.TryGetValue(p.OriginalPersonId.Value, out var n) ? n : 1);
             return View(result);
         }
 
@@ -195,18 +205,26 @@ namespace ReservationPro.Controllers
             model.PersonDetailsDecisionElements = new List<PersonDetailsDecisionElement>();
 
             // TODO refactor this by storing FOREIGN KEYS of all fields in the models when parsing them (wihtout necessarily using them wiht EF Core for relations)
-            IQueryable<DesisionSequesterDetailsElement> allSequesterDetailsQueryable = null;
-            if (String.IsNullOrWhiteSpace(p.NationalNumber) || p.NationalNumber == "0" || p.NationalNumber == "لا يوجد")
+            // all decisions of this person: same person id from the national system, same national number
+            // (compared normalized: "01030090963" = "1030090963"), or, without a national number, same full name + mother
+            var originalId = p.OriginalPersonId;
+            var nationalKey = Search.ArabicNormalizer.NormalizeIdentifier(p.NationalNumber);
+            var hasNational = ReservationPro.Matching.NameMatcher.IsMatchableIdentifier(nationalKey, 5);
+            var rawNational = p.NationalNumber;
+            IQueryable<DesisionSequesterDetailsElement> allSequesterDetailsQueryable;
+            if (hasNational)
             {
-                // does NOT have NationalNumber -- use for comparison: 1. First Name, 2. Last Name, 3. FatherName 4. MotherName
-                allSequesterDetailsQueryable = dataDb.DesisionSequesterDetailsElements.Where(x => x.RequesterDetail.Person.FirstName == p.FirstName && x.RequesterDetail.Person.LastName == p.LastName && x.RequesterDetail.Person.FatherName == p.FatherName && x.RequesterDetail.Person.MotherName == p.MotherName);
+                allSequesterDetailsQueryable = dataDb.DesisionSequesterDetailsElements.Where(x =>
+                    (originalId != null && x.RequesterDetail.Person.OriginalPersonId == originalId)
+                    || x.RequesterDetail.Person.SearchNationalNumber == nationalKey
+                    || x.RequesterDetail.Person.NationalNumber == rawNational);
             }
             else
-            {                                   
-                // has NationalNumber
-              //  var person1=dataDb.Person.FirstOrDefault(x => x.NationalNumber == p.NationalNumber);
-               //var x= dataDb.RequesterDetail.Where(a => a.PersonId == person1.PersonId);
-                allSequesterDetailsQueryable = dataDb.DesisionSequesterDetailsElements.Where(x => x.RequesterDetail.Person.NationalNumber == p.NationalNumber);
+            {
+                allSequesterDetailsQueryable = dataDb.DesisionSequesterDetailsElements.Where(x =>
+                    (originalId != null && x.RequesterDetail.Person.OriginalPersonId == originalId)
+                    || (x.RequesterDetail.Person.FirstName == p.FirstName && x.RequesterDetail.Person.LastName == p.LastName
+                        && x.RequesterDetail.Person.FatherName == p.FatherName && x.RequesterDetail.Person.MotherName == p.MotherName));
             }
 
             var allSequesterDetails = allSequesterDetailsQueryable.ToList();

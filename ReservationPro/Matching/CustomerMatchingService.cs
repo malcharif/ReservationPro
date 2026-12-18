@@ -222,7 +222,6 @@ namespace ReservationPro.Matching
         private static async Task StreamDecisionsAsync(DataDbContext dataDb, NameMatcher matcher, MatchStore store, MatchRunStats stats, bool onlyNew, bool markMatched, CancellationToken ct)
         {
             if (matcher.CustomerCount == 0 && !markMatched) return;
-            var seenPersons = new HashSet<int>();
 
             // Persons
             var lastId = 0;
@@ -237,7 +236,7 @@ namespace ReservationPro.Matching
                 var hits = new List<MatchHit>();
                 foreach (var p in batch)
                 {
-                    if (p.OriginalPersonId.HasValue && !seenPersons.Add(p.OriginalPersonId.Value)) continue;
+                    // every row is checked: the same person id can come with more data (e.g. a national number) in a later decision
                     stats.PersonsChecked++;
                     hits.AddRange(matcher.MatchPerson(new DecisionPersonRecord
                     {
@@ -289,7 +288,6 @@ namespace ReservationPro.Matching
 
             // Companies
             lastId = 0;
-            var seenCompanies = new HashSet<int>();
             while (true)
             {
                 var q = dataDb.LegalPeople.AsNoTracking().Where(p => p.LegalPersonId > lastId);
@@ -301,7 +299,6 @@ namespace ReservationPro.Matching
                 var hits = new List<MatchHit>();
                 foreach (var c in batch)
                 {
-                    if (c.OriginalLegalPersonId.HasValue && !seenCompanies.Add(c.OriginalLegalPersonId.Value)) continue;
                     stats.CompaniesChecked++;
                     hits.AddRange(matcher.MatchCompany(new DecisionCompanyRecord { OriginalLegalPersonId = c.OriginalLegalPersonId, Name = c.Name, CompanyRecord = c.CompanyRecord }));
                 }

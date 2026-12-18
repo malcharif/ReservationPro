@@ -23,10 +23,36 @@ namespace ReservationPro.Tests
         }
 
         [Fact]
-        public void Word_order_and_extra_grandfather_name_do_not_prevent_match()
+        public void Extra_grandfather_name_does_not_prevent_match()
         {
-            var m = new NameMatcher(new[] { C("1", "الحلبي احمد محمد خالد") });
+            var m = new NameMatcher(new[] { C("1", "احمد محمد خالد الحلبي") });
             Assert.Equal(new[] { "1" }, Match(m, P("احمد", "محمد", "الحلبي")));
+        }
+
+        [Fact]
+        public void Rotated_names_of_different_people_do_not_match()
+        {
+            // customer "سالم" son of "احمد" vs decision "احمد" son of "علي" from family "سالم"
+            var m = new NameMatcher(new[] { C("1", "سالم احمد علي", father: "احمد") });
+            Assert.Empty(Match(m, P("احمد", "علي", "سالم")));
+        }
+
+        [Fact]
+        public void One_letter_different_father_names_are_different_people()
+        {
+            var m = new NameMatcher(new[] { C("1", "محمد ايمن محمد يحيى", father: "محمد") });
+            Assert.Empty(Match(m, P("محمد", "محمود", "يحيى")));
+        }
+
+        [Fact]
+        public void One_generic_company_word_is_not_enough()
+        {
+            var m = new NameMatcher(new[]
+            {
+                C("1", "الشركة الوطنية المتحدة للصناعة", category: "شركات"), C("2", "شركة المتحدة للنقل", category: "شركات"),
+                C("3", "شركة المتحدة للسياحة", category: "شركات"), C("4", "المتحدة للاستيراد", category: "شركات"), C("5", "شركة المتحدة للغذائيات", category: "شركات"),
+            });
+            Assert.Empty(m.MatchCompany(new DecisionCompanyRecord { Name = "شركة المتحدة للتجارة" }));
         }
 
         [Fact]
@@ -65,6 +91,48 @@ namespace ReservationPro.Tests
         {
             var m = new NameMatcher(new[] { C("1", name, father: father) });
             Assert.Equal(new[] { "1" }, Match(m, P(first, decisionFather, last)));
+        }
+
+        [Theory]
+        [InlineData("عمر احمد الكاتب", "عمر", "محمد", "عمر")]          // words present but in the wrong places
+        [InlineData("علي حسين السالم", "حسين", "علي", "العلي")]      // first/father swapped, other family
+        [InlineData("سالم حسن سالم", "عبد الكريم", "سالم حسن", "الحاج ناصر")]
+        [InlineData("شركة النور للتجارة المحدودة المسؤولية", "محمد", "احمد", "النور")]
+        public void Same_words_in_other_positions_are_not_a_match(string name, string first, string father, string last)
+        {
+            var m = new NameMatcher(new[] { C("1", name) });
+            Assert.Empty(Match(m, P(first, father, last)));
+        }
+
+        [Theory]
+        [InlineData("سامي يعقوب النجار و/أو فادي جورج الحداد", "فادي", "جورج", "الحداد")]
+        [InlineData("سامي يعقوب النجار و فادي جورج الحداد", "سامي", "يعقوب", "النجار")]
+        [InlineData("د . محمد احمد السالم", "محمد", "احمد", "السالم")]
+        [InlineData("محمد يحيى الناصر / مؤسسة النور للاستيراد", "محمد", "يحيى", "الناصر")]
+        public void Joint_holders_titles_and_trade_names_still_match(string name, string first, string father, string last)
+        {
+            var m = new NameMatcher(new[] { C("1", name) });
+            Assert.Equal(new[] { "1" }, Match(m, P(first, father, last)));
+        }
+
+        [Theory]
+        [InlineData("سامي يعقوب النجار وفادي جورج الحداد", "فادي", "جورج", "الحداد")]
+        [InlineData("مؤسسة النور للتجارة لصاحبها كريم كريم", "كريم", "سالم", "كريم")]
+        [InlineData("شركة نبيل الكاتب وسامر الحداد / النور للتجارة", "سامر", "جورج", "الحداد")]
+        [InlineData("فادي الحداد بن جورج", "فادي", "جورج", "الحداد")]
+        [InlineData("احمد محمد وسيم الحسن", "احمد", "محمد وسيم", "الحسن")]
+        public void Owners_partners_and_bin_forms_match(string name, string first, string father, string last)
+        {
+            var m = new NameMatcher(new[] { C("1", name) });
+            Assert.Equal(new[] { "1" }, Match(m, P(first, father, last)));
+        }
+
+        [Fact]
+        public void Family_name_starting_with_waw_is_not_split()
+        {
+            var m = new NameMatcher(new[] { C("1", "علي محمود وطفه", father: "محمود") });
+            Assert.Empty(Match(m, P("علي", "محمود", "العلي")));
+            Assert.Equal(new[] { "1" }, Match(m, P("علي", "محمود", "وطفة")));
         }
 
         [Fact]

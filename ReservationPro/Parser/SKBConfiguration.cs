@@ -21,7 +21,23 @@ namespace ReservationPro.Configuration
 
         /// Initialized in Startup.cs
         public static bool isProduction = false;
-        public static string AppSettingsFileName { get { return SKBConfiguration.isProduction ? "appsettings.production.json" : "appsettings.json"; } }
+        /// The settings file that runtime values (last download date, current DB instance) are written to.
+        /// Production servers usually only have appsettings.json: writing to a missing
+        /// appsettings.production.json silently failed, so the last download date never moved forward.
+        public static string AppSettingsFileName
+        {
+            get
+            {
+                if (isProduction)
+                {
+                    foreach (var name in new[] { "appsettings.Production.json", "appsettings.production.json" })
+                    {
+                        if (System.IO.File.Exists(System.IO.Path.Combine(ContentRootPath, name))) return name;
+                    }
+                }
+                return "appsettings.json";
+            }
+        }
 
 
         // - - - Directories (GETTERS) - - -

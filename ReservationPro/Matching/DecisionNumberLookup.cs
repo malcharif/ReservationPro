@@ -51,12 +51,14 @@ namespace ReservationPro.Matching
             foreach (var chunk in Chunk(legalPersonIds))
             {
                 var sql = @"
-SELECT 'L' AS Kind, lp.OriginalLegalPersonId AS OriginalId, lp.Name AS Name, e.Number AS Number
+SELECT 'L' AS Kind, lp.OriginalLegalPersonId AS OriginalId, lp.Name AS Name, CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END AS Number
 FROM LegalPeople lp
 JOIN PersonLegalPersons plp ON plp.LegalPersonId = lp.LegalPersonId
 JOIN RequesterDetail rd ON rd.PersonLegalPersonId = plp.PersonLegalPersonId
 JOIN DesisionSequesterDetailsElements el ON el.RequesterDetailId = rd.RequesterDetailId
 JOIN provisionallySeizedEntities e ON e.ProvisionallySeizedEntityId = el.ProvisionallySeizedEntityId
+LEFT JOIN DecisionType dt ON dt.DecisionTypeId = e.DecisionTypeId
+LEFT JOIN MarkType mt ON mt.MarkTypeId = e.MarkTypeId
 WHERE lp.OriginalLegalPersonId IN (" + string.Join(",", chunk) + ")";
                 rows.AddRange(await db.Database.SqlQueryRaw<Row>(sql).ToListAsync(ct));
             }
@@ -73,27 +75,33 @@ WHERE lp.OriginalLegalPersonId IN (" + string.Join(",", chunk) + ")";
         }
 
         private static string PersonSql(string where, string kind, string originalIdExpr) => @"
-SELECT " + kind + @" AS Kind, " + originalIdExpr + @" AS OriginalId, CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName) AS Name, e.Number AS Number
+SELECT " + kind + @" AS Kind, " + originalIdExpr + @" AS OriginalId, CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName) AS Name, CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END AS Number
 FROM Person p
 JOIN RequesterDetail rd ON rd.PersonId = p.PersonId
 JOIN DesisionSequesterDetailsElements el ON el.RequesterDetailId = rd.RequesterDetailId
 JOIN provisionallySeizedEntities e ON e.ProvisionallySeizedEntityId = el.ProvisionallySeizedEntityId
+LEFT JOIN DecisionType dt ON dt.DecisionTypeId = e.DecisionTypeId
+LEFT JOIN MarkType mt ON mt.MarkTypeId = e.MarkTypeId
 WHERE " + where + @"
 UNION ALL
-SELECT " + kind + @", " + originalIdExpr + @", CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName), e.Number
+SELECT " + kind + @", " + originalIdExpr + @", CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName), CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END
 FROM Person p
 JOIN PersonLegalPersons plp ON plp.PersonId = p.PersonId
 JOIN RequesterDetail rd ON rd.PersonLegalPersonId = plp.PersonLegalPersonId
 JOIN DesisionSequesterDetailsElements el ON el.RequesterDetailId = rd.RequesterDetailId
 JOIN provisionallySeizedEntities e ON e.ProvisionallySeizedEntityId = el.ProvisionallySeizedEntityId
+LEFT JOIN DecisionType dt ON dt.DecisionTypeId = e.DecisionTypeId
+LEFT JOIN MarkType mt ON mt.MarkTypeId = e.MarkTypeId
 WHERE " + where + @"
 UNION ALL
-SELECT " + kind + @", " + originalIdExpr + @", CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName), e.Number
+SELECT " + kind + @", " + originalIdExpr + @", CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName), CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END
 FROM Person p
 JOIN DeterminedMoneyPerson dmp ON dmp.PersonId = p.PersonId
 JOIN RequesterDetail rd ON rd.DeterminedMoneyPersonId = dmp.DeterminedMoneyPersonId
 JOIN DesisionSequesterDetailsElements el ON el.RequesterDetailId = rd.RequesterDetailId
 JOIN provisionallySeizedEntities e ON e.ProvisionallySeizedEntityId = el.ProvisionallySeizedEntityId
+LEFT JOIN DecisionType dt ON dt.DecisionTypeId = e.DecisionTypeId
+LEFT JOIN MarkType mt ON mt.MarkTypeId = e.MarkTypeId
 WHERE " + where;
 
         private static IEnumerable<List<int>> Chunk(List<int> ids)

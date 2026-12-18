@@ -113,6 +113,45 @@ namespace ReservationPro.Controllers
             return View();
         }
 
+        /// The daily matching file as a real Excel workbook (.xlsx): Arabic shows correctly on any PC,
+        /// right-to-left, numbers kept as text (leading zeros), sorted by confidence.
+        [HttpGet]
+        public IActionResult DownloadSequesteredCustomersExcel()
+        {
+            var bankCustomers = SKBFuzzyMatcher.FetchMatchResults(appDb, _logger);
+            string D(DateTime? d) => d?.ToLocalTime().ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+            string Kinds(BankCustomer c)
+            {
+                var k = new List<string>();
+                if (c.MatchedNationalNumber == true) k.Add("رقم وطني");
+                if (c.MatchedFamilyNumber == true) k.Add("رقم عائلي");
+                if (c.MatchedTemporaryCardNumber == true) k.Add("وثيقة/بطاقة");
+                if (c.MatchedPassportNumber == true) k.Add("جواز سفر");
+                if (c.MatchedCompanyRecord == true) k.Add("سجل تجاري");
+                if (c.MatchedName == true) k.Add("اسم");
+                if (c.MatchedCompanyName == true) k.Add("اسم شركة");
+                return string.Join("، ", k);
+            }
+            var headers = new[]
+            {
+                "درجة الثقة", "نوع التطابق", "سبب المطابقة", "رقم العميل", "رقم الملف الاساسي", "اسم العميل", "اسم الاب", "اسم الام",
+                "الرقم الوطني", "رقم الوثيقة", "نوع الوثيقة", "تصنيف العميل", "رقم السجل التجاري", "الاسم في القرار", "أرقام القرارات (نوعها)",
+                "تاريخ المطابقة", "تاريخ إدخال العميل",
+            };
+            var widths = new double[] { 11, 16, 40, 12, 14, 34, 16, 16, 16, 16, 14, 14, 16, 30, 60, 18, 18 };
+            var rows = bankCustomers.Select(c => (IReadOnlyList<string>)new[]
+            {
+                c.MatchScore?.ToString() ?? "", Kinds(c), c.MatchReason, c.AgentNumber, c.BasicFileNumber, c.AgentName, c.FatherName, c.MotherName,
+                c.NationalNumber, c.DocumentNumber, c.DocumentType, c.AgentCategory, c.CompanyRecord, c.MatchedDecisionName, c.MatchedDecisionNumbers,
+                D(c.MatchingDateTime), D(c.BankCustomerInsertDate),
+            });
+            var stream = new MemoryStream();
+            ReservationPro.Export.SimpleXlsxWriter.Write(stream, "المطابقة", headers, rows, widths);
+            stream.Position = 0;
+            var fileName = "SuspectCustomers_" + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + ".xlsx";
+            return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        }
+
         [HttpGet]
         public IActionResult DownloadSequesteredCustomers()
         {

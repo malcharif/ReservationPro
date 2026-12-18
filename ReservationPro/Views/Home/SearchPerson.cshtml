@@ -13,6 +13,7 @@
     string MotherName = ViewData["MotherName"].ToString();
     string nationalNo=ViewData["nationalNo"].ToString();
     string identityNo=ViewData["identityNo"].ToString();
+    var decisionCounts = ViewData["DecisionCounts"] as System.Collections.Generic.Dictionary<int, int>;
     string q = ViewData["q"]?.ToString() ?? "";
     int totalCount = ViewData["TotalCount"] is int t ? t : 0;
 }
@@ -106,6 +107,7 @@
                             <td>الرقم الوطني</td>
                             <td>الجنس</td>
                             <td>رقم الهوية</td>
+                            <td>عدد القرارات</td>
                         </tr>
                         @foreach (var x in Model)
                         {
@@ -116,8 +118,9 @@
                                 <td>@(x?.MotherName)</td>
                                 <td>@(x?.Nationality?.ArabicName)</td>
                                 <td>@(x?.NationalNumber)</td>
-                                <td>@(x?.Gender)</td>
+                                <td>@(x?.Gender == null ? "" : (x.Gender.Value ? "أنثى" : "ذكر"))</td>
                                 <td>@(x?.IdentityNumber)</td>
+                                <td>@(decisionCounts != null && decisionCounts.TryGetValue(x.PersonId ?? 0, out var dc) ? dc : 1)</td>
 
                                 <td>
                                     <a asp-action="PersonDetails" asp-controller="Home" asp-route-id="@(x.PersonId)">عرض التفاصيل</a>
