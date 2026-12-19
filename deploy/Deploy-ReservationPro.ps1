@@ -13,10 +13,13 @@
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\Deploy-ReservationPro.ps1
+  powershell -ExecutionPolicy Bypass -File .\Deploy-ReservationPro.ps1 -SitePath 'C:\inetpub\wwwroot\skb'
   powershell -ExecutionPolicy Bypass -File .\Deploy-ReservationPro.ps1 -SuperAdminPassword 'A-Strong-Passw0rd!'
 #>
 param(
-    [string]$SitePath = 'C:\inetpub\wwwroot\SKBCustomerChecker',
+    # empty = find the IIS site/application whose folder contains ReservationPro.dll
+    # (on the bank server: C:\inetpub\wwwroot\skb)
+    [string]$SitePath = '',
     [string]$PackageApp = (Join-Path $PSScriptRoot 'app'),
     [string]$AppPool,
     [string]$SuperAdminPassword
@@ -26,10 +29,28 @@ $ErrorActionPreference = 'Stop'
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run PowerShell as Administrator.' }
 if (-not (Test-Path (Join-Path $PackageApp 'ReservationPro.exe'))) { throw "New build not found in $PackageApp" }
+Import-Module WebAdministration
+
+if (-not $SitePath) {
+    $found = @()
+    foreach ($site in Get-Website) {
+        $paths = @([Environment]::ExpandEnvironmentVariables($site.physicalPath))
+        foreach ($app in Get-WebApplication -Site $site.name) { $paths += [Environment]::ExpandEnvironmentVariables($app.PhysicalPath) }
+        foreach ($p in $paths) { if ($p -and (Test-Path (Join-Path $p 'ReservationPro.dll'))) { $found += $p.TrimEnd('\') } }
+    }
+    $found = @($found | Sort-Object -Unique)
+    if ($found.Count -eq 1) { $SitePath = $found[0] }
+    elseif ($found.Count -gt 1) { throw "Several IIS folders contain ReservationPro.dll: $($found -join ', '). Pass -SitePath." }
+    else {
+        foreach ($c in 'C:\inetpub\wwwroot\skb', 'C:\inetpub\root\skb', 'C:\inetpub\wwwroot\SKBCustomerChecker') {
+            if (Test-Path (Join-Path $c 'ReservationPro.dll')) { $SitePath = $c; break }
+        }
+    }
+    if (-not $SitePath) { throw 'ReservationPro site folder not found. Pass -SitePath, e.g. -SitePath C:\inetpub\wwwroot\skb' }
+}
 if (-not (Test-Path $SitePath)) { throw "Site folder not found: $SitePath (use -SitePath)" }
 $SitePath = (Resolve-Path $SitePath).Path.TrimEnd('\')
-
-Import-Module WebAdministration
+Write-Host "Site folder: $SitePath"
 
 # find the application pool that serves this folder
 if (-not $AppPool) {
