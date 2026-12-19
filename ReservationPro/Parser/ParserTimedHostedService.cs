@@ -83,6 +83,7 @@ namespace ReservationPro.Parser
                     new[] { SKBConfiguration.PartialJSONInputFilesDirectory, DecisionFileScanner.ManualUploadDirectory },
                     "download", force: false, progress: null, ct);
                 var imported = results.Where(r => r.Status == ImportStatus.Imported).ToList();
+                if (imported.Any(r => r.Inserted + r.AddedDetails > 0)) MemoryRelief.AfterHeavyWork();
                 summary = $"files={results.Count}, imported={imported.Count}, newDecisions={imported.Sum(r => r.Inserted)}, addedDetails={imported.Sum(r => r.AddedDetails)}, problems={results.Count(r => r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid)}";
 
                 // always run: it returns immediately when there is nothing new, and it also
@@ -130,12 +131,20 @@ namespace ReservationPro.Parser
             }
 
             DeleteFilesOlderThan(SKBConfiguration.PartialJSONInputFilesDirectory, TimeSpan.FromDays(retentionDays), logger);
-            DeleteFilesOlderThan(configuration["SKBApp:DownloadBackupDirectory"], TimeSpan.FromDays(retentionDays), logger);
+            DeleteFilesOlderThan(SKBConfiguration.DownloadBackupDirectory(configuration), TimeSpan.FromDays(retentionDays), logger);
             DeleteFilesOlderThan(SKBConfiguration.TemporaryParsingDirectory, TimeSpan.FromDays(1), logger);
             DeleteFilesOlderThan(SKBConfiguration.TemporaryDownloadDirectory, TimeSpan.FromDays(1), logger);
             DeleteFilesOlderThan(SKBConfiguration.CsvWritingOutputDirectory, TimeSpan.FromDays(1), logger);
             DeleteFilesOlderThan(DecisionDownloader.RejectedDirectory, TimeSpan.FromDays(30), logger);
+
+            if (_lastLogCleanup.Date != DateTime.Today)
+            {
+                _lastLogCleanup = DateTime.Today;
+                SyncLogWriter.Cleanup(configuration, logger);
+            }
         }
+
+        private static DateTime _lastLogCleanup;
 
         static private void DeleteFilesOlderThan(string directory, TimeSpan maxAge, ILogger logger)
         {

@@ -219,7 +219,7 @@ namespace ReservationPro.Parser
             }
 
             // optional backup copy (SKBApp:DownloadBackupDirectory, empty = disabled)
-            var backupDirectory = configuration["SKBApp:DownloadBackupDirectory"];
+            var backupDirectory = SKBConfiguration.DownloadBackupDirectory(configuration);
             if (!string.IsNullOrWhiteSpace(backupDirectory))
             {
                 try

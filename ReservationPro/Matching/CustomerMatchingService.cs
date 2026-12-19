@@ -176,6 +176,7 @@ namespace ReservationPro.Matching
             }
             if (stats.Error != null || stats.NewCustomers > 0 || stats.PersonsChecked > 0 || stats.CompaniesChecked > 0 || scope == MatchScope.FullRescan)
             {
+                Parser.MemoryRelief.AfterHeavyWork();
                 Parser.SyncLogWriter.Write(configuration, new SyncLog
                 {
                     StartedAt = DateTimeOffset.UtcNow - stats.Duration,

@@ -27,7 +27,7 @@ namespace ReservationPro.Parser
                 ManualUploadDirectory,
                 BackupDirectory,
             };
-            var backup = configuration["SKBApp:DownloadBackupDirectory"];
+            var backup = SKBConfiguration.DownloadBackupDirectory(configuration);
             if (!string.IsNullOrWhiteSpace(backup)) dirs.Add(backup);
             foreach (var extra in configuration.GetSection("SKBApp:ScanDirectories").GetChildren().Select(c => c.Value))
             {

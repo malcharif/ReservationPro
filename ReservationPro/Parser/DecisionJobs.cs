@@ -127,6 +127,7 @@ namespace ReservationPro.Parser
                 finally
                 {
                     job.Finished = DateTimeOffset.UtcNow;
+                    MemoryRelief.AfterHeavyWork();
                 }
             }
         }

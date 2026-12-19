@@ -40,6 +40,18 @@ namespace ReservationPro.Configuration
         }
 
 
+        /// The folder where every download was copied by the old version (hard-coded there).
+        public const string LegacyDownloadBackupDirectory = @"C:\backup\cust-checker\ResDecBACKUP";
+
+        /// SKBApp:DownloadBackupDirectory; empty = no backup copy. When the key is missing (an appsettings.json kept
+        /// from the old version) the old hard-coded folder is used if it exists, so it is also cleaned after RetentionDays.
+        public static string DownloadBackupDirectory(Microsoft.Extensions.Configuration.IConfiguration configuration)
+        {
+            var configured = configuration["SKBApp:DownloadBackupDirectory"];
+            if (configured != null) return string.IsNullOrWhiteSpace(configured) ? null : configured;
+            return System.OperatingSystem.IsWindows() && System.IO.Directory.Exists(LegacyDownloadBackupDirectory) ? LegacyDownloadBackupDirectory : null;
+        }
+
         // - - - Directories (GETTERS) - - -
         // Partial JSON input files directory path -- This is where final JSON files are stored.
         public static string PartialJSONInputFilesDirectory { get { return Path.Combine(ContentRootPath, "SKB_IO", "input", @"downloaded"); } }

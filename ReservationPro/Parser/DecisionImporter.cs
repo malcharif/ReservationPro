@@ -105,6 +105,16 @@ namespace ReservationPro.Parser
             {
                 ImportLock.Release();
             }
+            if (result.Status == ImportStatus.Imported || result.Status == ImportStatus.AlreadyImported
+                || result.Status == ImportStatus.Empty || result.Status == ImportStatus.GaveUp)
+            {
+                try
+                {
+                    var fi = new FileInfo(path);
+                    if (fi.Exists) KnownImported[fi.FullName] = (fi.Length, fi.LastWriteTimeUtc);
+                }
+                catch (IOException) { }
+            }
             WriteLog(result, source, started);
             return result;
         }
@@ -148,6 +158,10 @@ namespace ReservationPro.Parser
             SyncLogWriter.Write(_configuration, entry, _logger);
         }
 
+        /// files already in the database (full path → size and time), so every 10-minute scan does not hash them again
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long, DateTime)> KnownImported =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, (long, DateTime)>(StringComparer.OrdinalIgnoreCase);
+
         private async Task<ImportResult> ImportFileLockedAsync(string path, string source, bool force, CancellationToken ct)
         {
             var watch = Stopwatch.StartNew();
@@ -157,6 +171,15 @@ namespace ReservationPro.Parser
             {
                 result.Status = ImportStatus.Failed;
                 result.Error = "الملف غير موجود";
+                return result;
+            }
+
+            // a file already imported and not changed since is skipped without reading it again
+            var stamp = (fileInfo.Length, fileInfo.LastWriteTimeUtc);
+            if (!force && KnownImported.TryGetValue(fileInfo.FullName, out var known) && known == stamp)
+            {
+                result.Status = ImportStatus.AlreadyImported;
+                result.Duration = watch.Elapsed;
                 return result;
             }
 

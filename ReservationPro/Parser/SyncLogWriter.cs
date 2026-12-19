@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using ReservationPro.Models;
@@ -79,6 +80,26 @@ namespace ReservationPro.Parser
             {
                 logger?.LogWarning("[SyncLog] could not resolve failures in range: {Error}", ex.Message);
                 return 0;
+            }
+        }
+        /// Keeps the admin log small: "nothing new" lines (one per automatic download, 144 a day) for 14 days,
+        /// everything else for 180 days. Failures that are not fixed yet are never deleted.
+        public static void Cleanup(IConfiguration configuration, ILogger logger)
+        {
+            try
+            {
+                var quietCutoff = DateTimeOffset.UtcNow.AddDays(-14);
+                var cutoff = DateTimeOffset.UtcNow.AddDays(-180);
+                using var db = Matching.CustomerMatchingService.CreateAppDb(configuration);
+                var deleted = db.SyncLogs
+                    .Where(l => (l.Status == SyncLogStatus.NothingNew && l.StartedAt < quietCutoff)
+                             || (l.StartedAt < cutoff && (l.Status != SyncLogStatus.Failed || l.Resolved)))
+                    .ExecuteDelete();
+                if (deleted > 0) logger?.LogInformation("[SyncLog] cleanup deleted {Count} old lines", deleted);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning("[SyncLog] cleanup failed: {Error}", ex.Message);
             }
         }
     }
