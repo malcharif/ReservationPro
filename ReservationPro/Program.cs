@@ -20,6 +20,23 @@ namespace ReservationPro
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
             Host.CreateDefaultBuilder(args)
+                .ConfigureAppConfiguration((context, config) =>
+                {
+                    // Microsoft.Data.SqlClient 4+ encrypts by default (Encrypt=True) and then refuses the bank SQL Server's
+                    // self-signed certificate. Connection strings written for the old version (no Encrypt keyword) keep
+                    // the old behaviour: Encrypt=False. A connection string that sets Encrypt itself is left as it is.
+                    var built = config.Build();
+                    var patched = new Dictionary<string, string>();
+                    foreach (var cs in built.GetSection("ConnectionStrings").GetChildren())
+                    {
+                        if (!string.IsNullOrWhiteSpace(cs.Value)
+                            && !System.Text.RegularExpressions.Regex.IsMatch(cs.Value, @"(^|;)\s*Encrypt\s*=", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                        {
+                            patched["ConnectionStrings:" + cs.Key] = cs.Value.TrimEnd(' ', ';') + ";Encrypt=False";
+                        }
+                    }
+                    if (patched.Count > 0) config.AddInMemoryCollection(patched);
+                })
                 .ConfigureWebHostDefaults(webBuilder =>
                 {
                     webBuilder.UseStartup<Startup>();

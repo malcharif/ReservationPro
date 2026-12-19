@@ -34,3 +34,4 @@ appsettings.production.json
 appsettings.*.local.json
 *.pfx
 *.publishsettings
+dist/
