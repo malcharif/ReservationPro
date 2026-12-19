@@ -174,56 +174,134 @@ namespace ReservationPro.Parser.Customer
             return filePath;
         }
 
+        /// Customers added by the last Parse() call.
+        public int LastAddedCount { get; private set; }
+        /// Existing customers whose data changed in the uploaded file (updated in place).
+        public int LastUpdatedCount { get; private set; }
+        /// Updated customers whose name or numbers changed: their old matches are removed and they are matched again.
+        public int LastRematchCount { get; private set; }
+
+        // every column read from the bank file (stored as text)
+        private static readonly System.Reflection.PropertyInfo[] DataProperties = typeof(BankCustomer).GetProperties()
+            .Where(pi => pi.PropertyType == typeof(string) && pi.CanWrite
+                && pi.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.Schema.NotMappedAttribute), true).Length == 0
+                && !new[] { nameof(BankCustomer.AgentNumber), nameof(BankCustomer.BasicFileNumber), nameof(BankCustomer.MatchReason),
+                    nameof(BankCustomer.MatchedDecisionName), nameof(BankCustomer.MatchedDecisionNumbers) }.Contains(pi.Name))
+            .ToArray();
+
+        // columns the matcher uses: a change means the customer must be matched again
+        private static readonly HashSet<string> MatchingProperties = new HashSet<string>
+        {
+            nameof(BankCustomer.AgentName), nameof(BankCustomer.FatherName), nameof(BankCustomer.AgentCategory), nameof(BankCustomer.NationalNumber),
+            nameof(BankCustomer.DocumentNumber), nameof(BankCustomer.DocumentType), nameof(BankCustomer.FamilyNumber), nameof(BankCustomer.PassportNumber),
+            nameof(BankCustomer.TemporaryCardNumber), nameof(BankCustomer.CompanyName), nameof(BankCustomer.CompanyRecord),
+        };
+
+        private static string Clean(string v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+
+        /// Adds new customers and updates existing ones (same customer number + basic file number) whose data changed.
+        /// A customer whose name or numbers changed loses its old matches and is matched again automatically.
         public int Parse(List<IFormFile> customersCSVFiles)
         {
             _logger.LogInformation("- - - - - STARTED PROCESSING BANK CUSTOMERS (PARSING FROM ALL CSV FILES + INSERTING/SAVING INTO APP_DB) - - - - -");
             var watch = System.Diagnostics.Stopwatch.StartNew();
 
-            var customersAddedCount = 0;
+            var added = 0;
+            var updatedIds = new HashSet<int>();
+            var rematchKeys = new List<(string agent, string basic)>();
 
-            // PERFORMANCE: one query for all existing customer keys instead of one query per CSV row
-            existingKeys = new HashSet<string>(
-                appDb.BankCustomers.AsNoTracking().Select(c => new { c.AgentNumber, c.BasicFileNumber }).AsEnumerable()
-                    .Select(c => CustomerKey(c.AgentNumber, c.BasicFileNumber)),
-                StringComparer.Ordinal);
+            // PERFORMANCE: one query for all existing customers instead of one query per CSV row
+            // (read-only copies, compared in memory; only changed customers are loaded for update)
+            var existing = new Dictionary<string, BankCustomer>(StringComparer.Ordinal);
+            foreach (var c in appDb.BankCustomers.AsNoTracking())
+            {
+                existing[CustomerKey(c.AgentNumber, c.BasicFileNumber)] = c;
+            }
+            existingKeys = new HashSet<string>(existing.Keys, StringComparer.Ordinal);
+            var seenInUpload = new HashSet<string>(StringComparer.Ordinal);
 
-            // iterate over csv files
             foreach (var csvFile in customersCSVFiles)
             {
                 using var stream = csvFile.OpenReadStream();
                 using var streamReader = new StreamReader(stream, Encoding.GetEncoding(1256), false, bufferSizeBytes);
                 using var csvReader = new CsvReader(streamReader, csvConfig);
 
-                // iterate over customer records within a csv file
-                var customerRecords = csvReader.GetRecords<BankCustomer>();
-                foreach (var customer in customerRecords)
+                foreach (var customer in csvReader.GetRecords<BankCustomer>())
                 {
-                    customer.BankCustomerInsertDate = DateTime.UtcNow;
-                    var wasCustomerAdded = AddNewCustomer(customer);
-                    if (wasCustomerAdded)
+                    var key = CustomerKey(customer.AgentNumber, customer.BasicFileNumber);
+                    if (!seenInUpload.Add(key)) continue; // same customer twice in the upload: the first row wins
+
+                    if (!existing.TryGetValue(key, out var snapshot))
                     {
-                        customersAddedCount++;
+                        customer.BankCustomerInsertDate = DateTime.UtcNow;
+                        if (AddNewCustomer(customer)) added++;
+                        continue;
+                    }
+
+                    // existing customer: compare every column after the same preprocessing as new customers
+                    var incoming = new SKBCustomerParserDiscriminiator(customer).PreprocessNewCustomer();
+                    var changes = new List<(System.Reflection.PropertyInfo prop, string value)>();
+                    var matchingChanged = false;
+                    foreach (var pi in DataProperties)
+                    {
+                        var newValue = Clean((string)pi.GetValue(incoming));
+                        var oldValue = Clean((string)pi.GetValue(snapshot));
+                        if (string.Equals(newValue, oldValue, StringComparison.Ordinal)) continue;
+                        // derived columns (company name, family/passport/temporary number) are only set, never cleared, by preprocessing
+                        if (newValue == null && (pi.Name == nameof(BankCustomer.CompanyName) || pi.Name == nameof(BankCustomer.FamilyNumber)
+                            || pi.Name == nameof(BankCustomer.PassportNumber) || pi.Name == nameof(BankCustomer.TemporaryCardNumber))
+                            && !MatchingRelevantSourceChanged(incoming, snapshot)) continue;
+                        changes.Add((pi, newValue));
+                        if (MatchingProperties.Contains(pi.Name)) matchingChanged = true;
+                    }
+                    if (changes.Count == 0) continue;
+
+                    var stored = appDb.BankCustomers.Find(snapshot.BankCustomerId);
+                    if (stored == null) continue;
+                    foreach (var (prop, value) in changes) prop.SetValue(stored, value);
+                    updatedIds.Add(snapshot.BankCustomerId);
+                    if (matchingChanged)
+                    {
+                        stored.FuzzyMatched = false; // picked up by the next (automatic) matching run
+                        rematchKeys.Add((stored.AgentNumber, stored.BasicFileNumber));
                     }
                 }
 
-                // save to DB
                 appDb.SaveChanges();
             }
 
+            // old matches of a customer whose name/numbers changed may no longer be true: remove them, matching adds back what is still true
+            foreach (var chunk in rematchKeys.Select((k, i) => (k, i)).GroupBy(x => x.i / 200, x => x.k))
+            {
+                foreach (var (agent, basic) in chunk)
+                {
+                    appDb.FuzzyMatchedCustomers.RemoveRange(appDb.FuzzyMatchedCustomers.Where(f => f.OriginalBankCustomerAgentNumber == agent && f.OriginalBankCustomerBasicFileNumber == basic));
+                }
+                appDb.SaveChanges();
+            }
+
+            LastAddedCount = added;
+            LastUpdatedCount = updatedIds.Count;
+            LastRematchCount = rematchKeys.Count;
+
             watch.Stop();
             var elapsedMs = watch.ElapsedMilliseconds;
-            _logger.LogInformation("- - - - - ENDED PROCESSING BANK CUSTOMERS (PARSING FROM ALL CSV FILES + INSERTING/SAVING INTO APP_DB) - - - - -");
-            _logger.LogInformation($"- - - - - FINISHED IN {elapsedMs} Milliseconds ({elapsedMs / 1000} Seconds) ({elapsedMs / 1000 / 60} Minutes) - - - - -");
+            _logger.LogInformation("- - - - - ENDED PROCESSING BANK CUSTOMERS: added {Added}, updated {Updated}, to re-match {Rematch} in {Ms} ms - - - - -", added, updatedIds.Count, rematchKeys.Count, elapsedMs);
 
-            // Perform FuzzyMatch since we added new bank customers
-            if (customersAddedCount > 0)
+            if (added > 0 || rematchKeys.Count > 0)
             {
                 var isMatchingTriggerdByDecisions = false;
                 Task.Run(async () => await SKBFuzzyMatcher.PerformMatch(_configuration, _logger, isMatchingTriggerdByDecisions));
             }
 
-            return customersAddedCount;
+            return added;
         }
+
+        private static bool MatchingRelevantSourceChanged(BankCustomer incoming, BankCustomer stored) =>
+            !string.Equals(Clean(incoming.AgentName), Clean(stored.AgentName), StringComparison.Ordinal)
+            || !string.Equals(Clean(incoming.AgentCategory), Clean(stored.AgentCategory), StringComparison.Ordinal)
+            || !string.Equals(Clean(incoming.DocumentNumber), Clean(stored.DocumentNumber), StringComparison.Ordinal)
+            || !string.Equals(Clean(incoming.DocumentType), Clean(stored.DocumentType), StringComparison.Ordinal);
 
         private HashSet<string> existingKeys;
 

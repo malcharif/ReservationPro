@@ -80,8 +80,10 @@ namespace ReservationPro.Controllers
             }
             // Parser
             var parser = new SKBCustomerParser(_logger, appDb, dataDb, _configuration);
-            var customersAddedCount = parser.Parse(customersCSVFiles);
-            // TODO customersAddedCount to view and show green/red result status
+            parser.Parse(customersCSVFiles);
+            TempData["CustomersUploadResult"] = $"تمت إضافة {parser.LastAddedCount} عميل جديد، وتحديث بيانات {parser.LastUpdatedCount} عميل موجود"
+                + (parser.LastRematchCount > 0 ? $" (منهم {parser.LastRematchCount} تغيّر اسمه أو أرقامه وستُعاد مطابقته تلقائياً)" : "")
+                + ((parser.LastAddedCount + parser.LastRematchCount) > 0 ? ". المطابقة بدأت تلقائياً." : ".");
 
             // redirect to get request
             return RedirectToAction(nameof(AddNewCustomers));

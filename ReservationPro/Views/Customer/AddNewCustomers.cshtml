@@ -3,6 +3,10 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
+@if (TempData["CustomersUploadResult"] != null)
+{
+    <div class="alert alert-success" role="alert" style="margin:10px">@TempData["CustomersUploadResult"]</div>
+}
 <form asp-action="AddNewCustomers" method="post" asp-controller="Customer" enctype="multipart/form-data">
     <div class="row " style="margin-top:30px">
         <div class="col-md-12">
