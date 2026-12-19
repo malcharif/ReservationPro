@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -67,12 +67,45 @@ namespace ReservationPro.Controllers
         }
 
         [HttpPost]
+        [RequestSizeLimit(512L * 1024 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 512L * 1024 * 1024)]
         public IActionResult AddNewCustomers(List<IFormFile> customersCSVFiles)
         {
+            customersCSVFiles = (customersCSVFiles ?? new List<IFormFile>())
+                .Where(f => f != null && f.Length > 0 && (System.IO.Path.GetExtension(f.FileName ?? "").Equals(".csv", StringComparison.OrdinalIgnoreCase) || System.IO.Path.GetExtension(f.FileName ?? "").Equals(".txt", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (customersCSVFiles.Count == 0)
+            {
+                return RedirectToAction(nameof(AddNewCustomers));
+            }
             // Parser
             var parser = new SKBCustomerParser(_logger, appDb, dataDb, _configuration);
-            var customersAddedCount = parser.Parse(customersCSVFiles);
-            // TODO customersAddedCount to view and show green/red result status
+            var started = DateTimeOffset.UtcNow;
+            var fileNames = string.Join(", ", customersCSVFiles.Select(f => f.FileName));
+            try
+            {
+                parser.Parse(customersCSVFiles);
+            }
+            catch (Exception ex)
+            {
+                ReservationPro.Parser.SyncLogWriter.Write(_configuration, new SyncLog
+                {
+                    StartedAt = started, FinishedAt = DateTimeOffset.UtcNow, Kind = SyncLogKind.Customers, Source = "upload",
+                    Status = SyncLogStatus.Failed, FileName = fileNames, UserName = User?.Identity?.Name, Error = ex.Message,
+                }, _logger);
+                throw;
+            }
+            ReservationPro.Parser.SyncLogWriter.Write(_configuration, new SyncLog
+            {
+                StartedAt = started, FinishedAt = DateTimeOffset.UtcNow, Kind = SyncLogKind.Customers, Source = "upload",
+                Status = parser.LastAddedCount + parser.LastUpdatedCount > 0 ? SyncLogStatus.Ok : SyncLogStatus.NothingNew,
+                FileName = fileNames, UserName = User?.Identity?.Name,
+                CustomersAdded = parser.LastAddedCount, CustomersUpdated = parser.LastUpdatedCount,
+                Message = parser.LastRematchCount > 0 ? $"{parser.LastRematchCount} عميل تغيّر اسمه أو أرقامه (إعادة مطابقة)" : null,
+            }, _logger);
+            TempData["CustomersUploadResult"] = $"تمت إضافة {parser.LastAddedCount} عميل جديد، وتحديث بيانات {parser.LastUpdatedCount} عميل موجود"
+                + (parser.LastRematchCount > 0 ? $" (منهم {parser.LastRematchCount} تغيّر اسمه أو أرقامه وستُعاد مطابقته تلقائياً)" : "")
+                + ((parser.LastAddedCount + parser.LastRematchCount) > 0 ? ". المطابقة بدأت تلقائياً." : ".");
 
             // redirect to get request
             return RedirectToAction(nameof(AddNewCustomers));
@@ -102,6 +135,45 @@ namespace ReservationPro.Controllers
             ViewData["lastEntryDecisionInsertDateTime"] = lastlyEnteredDecision?.FinishedParsingDate?.ToLocalTime().ToString(SKBCustomerParser.longDateTimeFormat) ?? "N/A";
 
             return View();
+        }
+
+        /// The daily matching file as a real Excel workbook (.xlsx): Arabic shows correctly on any PC,
+        /// right-to-left, numbers kept as text (leading zeros), sorted by confidence.
+        [HttpGet]
+        public IActionResult DownloadSequesteredCustomersExcel()
+        {
+            var bankCustomers = SKBFuzzyMatcher.FetchMatchResults(appDb, _logger);
+            string D(DateTime? d) => d?.ToLocalTime().ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+            string Kinds(BankCustomer c)
+            {
+                var k = new List<string>();
+                if (c.MatchedNationalNumber == true) k.Add("رقم وطني");
+                if (c.MatchedFamilyNumber == true) k.Add("رقم عائلي");
+                if (c.MatchedTemporaryCardNumber == true) k.Add("وثيقة/بطاقة");
+                if (c.MatchedPassportNumber == true) k.Add("جواز سفر");
+                if (c.MatchedCompanyRecord == true) k.Add("سجل تجاري");
+                if (c.MatchedName == true) k.Add("اسم");
+                if (c.MatchedCompanyName == true) k.Add("اسم شركة");
+                return string.Join("، ", k);
+            }
+            var headers = new[]
+            {
+                "درجة الثقة", "نوع التطابق", "سبب المطابقة", "رقم العميل", "رقم الملف الاساسي", "اسم العميل", "اسم الاب", "اسم الام",
+                "الرقم الوطني", "رقم الوثيقة", "نوع الوثيقة", "تصنيف العميل", "رقم السجل التجاري", "الاسم في القرار", "أرقام القرارات (نوعها)",
+                "تاريخ المطابقة", "تاريخ إدخال العميل",
+            };
+            var widths = new double[] { 11, 16, 40, 12, 14, 34, 16, 16, 16, 16, 14, 14, 16, 30, 60, 18, 18 };
+            var rows = bankCustomers.Select(c => (IReadOnlyList<string>)new[]
+            {
+                c.MatchScore?.ToString() ?? "", Kinds(c), c.MatchReason, c.AgentNumber, c.BasicFileNumber, c.AgentName, c.FatherName, c.MotherName,
+                c.NationalNumber, c.DocumentNumber, c.DocumentType, c.AgentCategory, c.CompanyRecord, c.MatchedDecisionName, c.MatchedDecisionNumbers,
+                D(c.MatchingDateTime), D(c.BankCustomerInsertDate),
+            });
+            var stream = new MemoryStream();
+            ReservationPro.Export.SimpleXlsxWriter.Write(stream, "المطابقة", headers, rows, widths);
+            stream.Position = 0;
+            var fileName = "SuspectCustomers_" + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + ".xlsx";
+            return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
         }
 
         [HttpGet]

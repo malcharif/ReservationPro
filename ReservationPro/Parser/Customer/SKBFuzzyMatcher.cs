@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
@@ -13,22 +14,32 @@ namespace ReservationPro.Parser.Customer
 {
     public static class SKBFuzzyMatcher
     {
-        private static bool IsCurrentlyMatching = false;
 
         /// <summary>
         /// Done after inserting new decisions or new BankCustomers
         /// </summary>
         public static async Task PerformMatch(IConfiguration configuration, ILogger logger, bool isMatchingTriggerdByDecisions)
         {
+            // Dec 2026: the in-app engine (Matching/CustomerMatchingService) is the default.
+            // Set SKBApp:MatchingEngine = "SqlClr" to use the legacy SQLCLR stored procedure below.
+            if (!string.Equals(configuration["SKBApp:MatchingEngine"], "SqlClr", StringComparison.OrdinalIgnoreCase))
+            {
+                await ReservationPro.Matching.CustomerMatchingService.RunAsync(configuration, logger, ReservationPro.Matching.MatchScope.Incremental, isMatchingTriggerdByDecisions, System.Threading.CancellationToken.None);
+                return;
+            }
+
             // FIXME REMOVEME DEBUG TESTING ONLY
             //return;
 
-            if (IsCurrentlyMatching)
+            // legacy path: share the lock with the in-app engine (the old static bool was never reset
+            // when SaveChanges threw, which silently stopped all matching until the app restarted)
+            if (!await ReservationPro.Matching.CustomerMatchingService.MatchLock.WaitAsync(TimeSpan.FromSeconds(1)))
             {
                 logger.LogInformation("[INFO]: SKBFuzzyMatcher cannot execute PerformMatch, as fuzzy matching is already in progress.");
                 return;
             }
-            IsCurrentlyMatching = true;
+            try
+            {
 
             // initialize appDbContext
             var appDbOptionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
@@ -104,81 +115,89 @@ namespace ReservationPro.Parser.Customer
             var fuzzyMatchingElapsedMs = fuzzyWatch.ElapsedMilliseconds;
             logger.LogInformation($"- - - - - FINISHED FUZZY MATCHING IN {fuzzyMatchingElapsedMs} Milliseconds ({fuzzyMatchingElapsedMs / 1000} Seconds) ({fuzzyMatchingElapsedMs / 1000 / 60} Minutes) - - - - -");
 
-            // important to reset this control flag, allows carrying out further matches
-            IsCurrentlyMatching = false;
+            }
+            finally
+            {
+                ReservationPro.Matching.CustomerMatchingService.MatchLock.Release();
+            }
         }
 
         /// <summary>
-        /// Done as per request of customer_manager user
+        /// Builds the matching file ("SuspectCustomers.csv"): one row per flagged customer with
+        /// what matched, the confidence, the name as written in the decision and the decision numbers.
+        /// Dec 2026: computed here instead of the usp_ExtractFuzzyMatchCustomersFullData stored procedure
+        /// (the deployed procedure returned a different date column than the code expected).
         /// </summary>
         public static List<BankCustomer> FetchMatchResults(AppDbContext appDbContext, ILogger logger)
         {
-            // COURTESY OF https://docs.microsoft.com/en-us/sql/relational-databases/clr-integration-database-objects-user-defined-functions/clr-table-valued-functions?view=sql-server-2016#sample-returning-the-results-of-a-sql-server-query
-            using (SqlConnection connection = new SqlConnection(appDbContext.Database.GetDbConnection().ConnectionString))
+            var matches = appDbContext.FuzzyMatchedCustomers.AsNoTracking().ToList();
+            var groups = matches
+                .GroupBy(m => (m.OriginalBankCustomerAgentNumber ?? "") + "\u001F" + (m.OriginalBankCustomerBasicFileNumber ?? ""))
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var customers = appDbContext.BankCustomers.AsNoTracking().ToList()
+                .GroupBy(c => (c.AgentNumber ?? "") + "\u001F" + (c.BasicFileNumber ?? ""))
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var result = new List<(BankCustomer Customer, int Cumulative, int Score, int FirstId)>();
+            foreach (var kv in groups)
             {
-                var bankCustomers = new List<BankCustomer>();
-                connection.Open();
-
-                using (SqlCommand getFuzzyMatchedCustomers = new SqlCommand(
-                    "EXEC usp_ExtractFuzzyMatchCustomersFullData;",
-                    connection))
+                if (!customers.TryGetValue(kv.Key, out var source)) continue;
+                var rows = kv.Value;
+                var c = new BankCustomer
                 {
-                    // this prevents DB/Server timeout timeout
-                    getFuzzyMatchedCustomers.CommandTimeout = 0;
-
-                    using (SqlDataReader fuzzyMatchedCustomersReader = getFuzzyMatchedCustomers.ExecuteReader())
-                    {
-                        while (fuzzyMatchedCustomersReader.Read())
-                        {
-                            const string k_NotFound = "NotFound";
-
-                            var bankCustomer = new BankCustomer
-                            {
-                                // Check for null values before getting the string/bool
-
-                                // BankCustomer fields (original)
-                                AgentNumber = fuzzyMatchedCustomersReader.GetSqlString(0).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(0).Value,
-                                BasicFileNumber = fuzzyMatchedCustomersReader.GetSqlString(1).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(1).Value,
-                                AgentName = fuzzyMatchedCustomersReader.GetSqlString(2).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(2).Value,
-                                AgentCategory = fuzzyMatchedCustomersReader.GetSqlString(3).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(3).Value,
-                                CompanyRecord = fuzzyMatchedCustomersReader.GetSqlString(4).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(4).Value,
-                                DWH = fuzzyMatchedCustomersReader.GetSqlString(5).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(5).Value,
-                                FatherName = fuzzyMatchedCustomersReader.GetSqlString(6).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(6).Value,
-                                MotherName = fuzzyMatchedCustomersReader.GetSqlString(7).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(7).Value,
-                                BirthDate = fuzzyMatchedCustomersReader.GetSqlString(8).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(8).Value,
-                                BirthPlace = fuzzyMatchedCustomersReader.GetSqlString(9).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(9).Value,
-                                CompanyRecordDate = fuzzyMatchedCustomersReader.GetSqlString(10).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(10).Value,
-                                Nationality = fuzzyMatchedCustomersReader.GetSqlString(11).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(11).Value,
-                                NationalNumber = fuzzyMatchedCustomersReader.GetSqlString(12).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(12).Value,
-                                DocumentNumber = fuzzyMatchedCustomersReader.GetSqlString(13).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(13).Value,
-                                DocumentType = fuzzyMatchedCustomersReader.GetSqlString(14).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(14).Value,
-                                AgentOccupation = fuzzyMatchedCustomersReader.GetSqlString(15).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(15).Value,
-                                AgentAddress = fuzzyMatchedCustomersReader.GetSqlString(16).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(16).Value,
-                                // Computed fields
-                                CompanyName = fuzzyMatchedCustomersReader.GetSqlString(17).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(17).Value,
-                                FamilyNumber = fuzzyMatchedCustomersReader.GetSqlString(18).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(18).Value,
-                                PassportNumber = fuzzyMatchedCustomersReader.GetSqlString(19).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(19).Value,
-                                TemporaryCardNumber = fuzzyMatchedCustomersReader.GetSqlString(20).IsNull ? k_NotFound : fuzzyMatchedCustomersReader.GetSqlString(20).Value,
-                                BankCustomerInsertDate = !fuzzyMatchedCustomersReader.GetName(21).Equals("BankCustomerInsertDate", StringComparison.InvariantCultureIgnoreCase) ? null : (DateTime?)fuzzyMatchedCustomersReader.GetDateTime(21),
-                                // IsMatched fields
-                                MatchingDateTime = !fuzzyMatchedCustomersReader.GetName(22).Equals("MatchingDateTime", StringComparison.InvariantCultureIgnoreCase) ? null : (DateTime?)fuzzyMatchedCustomersReader.GetDateTime(22),
-                                MatchedName = fuzzyMatchedCustomersReader.GetSqlByte(23).IsNull ? false : Convert.ToBoolean(fuzzyMatchedCustomersReader.GetSqlByte(23).Value),
-                                MatchedNationalNumber = fuzzyMatchedCustomersReader.GetSqlByte(24).IsNull ? false : Convert.ToBoolean(fuzzyMatchedCustomersReader.GetSqlByte(24).Value),
-                                MatchedFamilyNumber = fuzzyMatchedCustomersReader.GetSqlByte(25).IsNull ? false : Convert.ToBoolean(fuzzyMatchedCustomersReader.GetSqlByte(25).Value),
-                                MatchedTemporaryCardNumber = fuzzyMatchedCustomersReader.GetSqlByte(26).IsNull ? false : Convert.ToBoolean(fuzzyMatchedCustomersReader.GetSqlByte(26).Value),
-                                MatchedPassportNumber = fuzzyMatchedCustomersReader.GetSqlByte(27).IsNull ? false : Convert.ToBoolean(fuzzyMatchedCustomersReader.GetSqlByte(27).Value),
-                                MatchedCompanyName = fuzzyMatchedCustomersReader.GetSqlByte(28).IsNull ? false : Convert.ToBoolean(fuzzyMatchedCustomersReader.GetSqlByte(28).Value),
-                                MatchedCompanyRecord = fuzzyMatchedCustomersReader.GetSqlByte(29).IsNull ? false : Convert.ToBoolean(fuzzyMatchedCustomersReader.GetSqlByte(29).Value),
-                                MatchingOperationGUID = fuzzyMatchedCustomersReader.GetSqlGuid(30).IsNull ? null : (Guid?)fuzzyMatchedCustomersReader.GetSqlGuid(30).Value,
-                            };
-
-                            bankCustomers.Add(bankCustomer);
-                        }
-                    }
-                }
-                connection.Close();
-                return bankCustomers;
+                    AgentNumber = source.AgentNumber,
+                    BasicFileNumber = source.BasicFileNumber,
+                    AgentName = source.AgentName,
+                    AgentCategory = source.AgentCategory,
+                    CompanyRecord = source.CompanyRecord,
+                    DWH = source.DWH,
+                    FatherName = source.FatherName,
+                    MotherName = source.MotherName,
+                    BirthDate = source.BirthDate,
+                    BirthPlace = source.BirthPlace,
+                    CompanyRecordDate = source.CompanyRecordDate,
+                    Nationality = source.Nationality,
+                    NationalNumber = source.NationalNumber,
+                    DocumentNumber = source.DocumentNumber,
+                    DocumentType = source.DocumentType,
+                    AgentOccupation = source.AgentOccupation,
+                    AgentAddress = source.AgentAddress,
+                    CompanyName = source.CompanyName ?? "NotFound",
+                    FamilyNumber = source.FamilyNumber ?? "NotFound",
+                    PassportNumber = source.PassportNumber ?? "NotFound",
+                    TemporaryCardNumber = source.TemporaryCardNumber ?? "NotFound",
+                    BankCustomerInsertDate = source.BankCustomerInsertDate,
+                    MatchingDateTime = rows.Max(r => r.MatchingDateTime),
+                    MatchedName = rows.Any(r => r.MatchedName == true),
+                    MatchedNationalNumber = rows.Any(r => r.MatchedNationalNumber == true),
+                    MatchedFamilyNumber = rows.Any(r => r.MatchedFamilyNumber == true),
+                    MatchedTemporaryCardNumber = rows.Any(r => r.MatchedTemporaryCardNumber == true),
+                    MatchedPassportNumber = rows.Any(r => r.MatchedPassportNumber == true),
+                    MatchedCompanyName = rows.Any(r => r.MatchedCompanyName == true),
+                    MatchedCompanyRecord = rows.Any(r => r.MatchedCompanyRecord == true),
+                    MatchingOperationGUID = rows.OrderByDescending(r => r.MatchingDateTime).Select(r => r.MatchingOperationGUID).FirstOrDefault(),
+                    MatchScore = rows.Max(r => r.MatchScore ?? r.MatchingThresholdUsed),
+                    MatchReason = JoinDistinct(rows.Select(r => r.MatchReason), 400),
+                    MatchedDecisionName = JoinDistinct(rows.Select(r => r.MatchedDecisionName), 600),
+                    MatchedDecisionNumbers = JoinDistinct(rows.SelectMany(r => (r.MatchedDecisionNumbers ?? "").Split(" ، ")), 1500),
+                };
+                var cumulative = new[] { c.MatchedName, c.MatchedNationalNumber, c.MatchedFamilyNumber, c.MatchedTemporaryCardNumber, c.MatchedPassportNumber, c.MatchedCompanyName, c.MatchedCompanyRecord }.Count(b => b == true);
+                result.Add((c, cumulative, c.MatchScore ?? 0, rows.Min(r => r.Id)));
             }
+
+            return result
+                .OrderByDescending(r => r.Cumulative)
+                .ThenByDescending(r => r.Score)
+                .ThenBy(r => r.FirstId)
+                .Select(r => r.Customer)
+                .ToList();
+        }
+
+        private static string JoinDistinct(IEnumerable<string> values, int max)
+        {
+            var s = string.Join(" ، ", values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim()).Distinct());
+            return s.Length <= max ? s : s.Substring(0, max) + "…";
         }
     }
 }

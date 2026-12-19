@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ReservationPro.Models;
 using System.Text.Json.Serialization;
@@ -104,59 +105,66 @@ namespace ReservationPro.Controllers
         }
         [HttpGet]
         public IActionResult SearchPerson(string FirstName, string FatherName, string LastName, string MotherName, string nationalNo,
-            string identityNo, int page = 1, int Count = 200)
-
+            string identityNo, string q, string NationalNumber, string IdentityNumber, int page = 1, int Count = 200)
         {
-            //var SearchedPerson = db.RequesterDetail.Take(10);
+            // Dec 2026: spelling-insensitive search on normalized columns ("احم" finds "أحمد"),
+            // a single "full name" box (q), working national/identity number fields
+            // (the form posted NationalNumber/IdentityNumber but the action read nationalNo/identityNo),
+            // relevance ordering and correct page count.
+            nationalNo = Search.SearchQueries.HasText(nationalNo) ? nationalNo : NationalNumber;
+            identityNo = Search.SearchQueries.HasText(identityNo) ? identityNo : IdentityNumber;
+            page = Math.Max(1, page);
+            Count = Math.Clamp(Count, 10, 500);
 
-            // THIS WORKS!!!!!
-            //var SearchedPerson = db.RequesterDetail.AsQueryable();
-            //SearchedPerson = SearchedPerson.Where(detail => detail.Person.FirstName.Contains("محمد"));
-            //_logger.LogInformation(SearchedPerson.ToList().Count.ToString());
-
-            //var SearchedPerson = db.RequesterDetail.Where(detail => detail.Person.FirstName.Contains("محمد")).ToList();
-            //foreach (var x in SearchedPerson.Take(20))
-            //{
-            //    _logger.LogInformation($"NAME: {x.Person.FirstName} FK: {x.PersonId.ToString()} PK: {x.Person.PersonId}");
-            //}
             var doSearchFilterExist = false;
-            var SearchedPerson = dataDb.Person.AsQueryable();
-            //SearchedPerson = SearchedPerson.Where(detail => detail.Person.FirstName.Contains("محمد"));
-            //_logger.LogInformation(SearchedPerson.ToList().Count.ToString());
-            if (!String.IsNullOrWhiteSpace(FirstName))
+            var SearchedPerson = dataDb.Person.AsNoTracking().AsQueryable();
+            if (Search.SearchQueries.HasText(q))
             {
                 doSearchFilterExist = true;
-                SearchedPerson = SearchedPerson.Where(x => x.FirstName.Contains(FirstName));
+                SearchedPerson = Search.SearchQueries.FilterFullName(SearchedPerson, q);
             }
-            if (!String.IsNullOrWhiteSpace(FatherName))
+            if (Search.SearchQueries.HasText(FirstName))
             {
                 doSearchFilterExist = true;
-                SearchedPerson = SearchedPerson.Where(x => x.FatherName.Contains(FatherName));
+                SearchedPerson = Search.SearchQueries.FilterFirstName(SearchedPerson, FirstName);
             }
-            if (!String.IsNullOrWhiteSpace(LastName))
+            if (Search.SearchQueries.HasText(FatherName))
             {
                 doSearchFilterExist = true;
-                SearchedPerson = SearchedPerson.Where(x => x.LastName.Contains(LastName));
+                SearchedPerson = Search.SearchQueries.FilterFatherName(SearchedPerson, FatherName);
             }
-            if (!String.IsNullOrWhiteSpace(MotherName))
+            if (Search.SearchQueries.HasText(LastName))
             {
                 doSearchFilterExist = true;
-                SearchedPerson = SearchedPerson.Where(x => x.MotherName.Contains(MotherName));
+                SearchedPerson = Search.SearchQueries.FilterLastName(SearchedPerson, LastName);
             }
-            if (!String.IsNullOrWhiteSpace(nationalNo))
+            if (Search.SearchQueries.HasText(MotherName))
             {
                 doSearchFilterExist = true;
-                SearchedPerson = SearchedPerson.Where(x => x.NationalNumber.Contains(nationalNo));
-            }                                   
-            if (!String.IsNullOrWhiteSpace(identityNo))
-            {
-                doSearchFilterExist = true;
-                SearchedPerson = SearchedPerson.Where(x => x.IdentityNumber.Contains(identityNo));
+                SearchedPerson = Search.SearchQueries.FilterMotherName(SearchedPerson, MotherName);
             }
+            if (Search.SearchQueries.HasText(nationalNo))
+            {
+                doSearchFilterExist = true;
+                SearchedPerson = Search.SearchQueries.FilterNationalNumber(SearchedPerson, nationalNo);
+            }
+            if (Search.SearchQueries.HasText(identityNo))
+            {
+                doSearchFilterExist = true;
+                SearchedPerson = Search.SearchQueries.FilterIdentityNumber(SearchedPerson, identityNo);
+            }
+
+            var rankText = Search.SearchQueries.HasText(q) ? q : string.Join(" ", new[] { FirstName, FatherName, LastName }.Where(Search.SearchQueries.HasText));
+            // one row per person: the national system repeats the same person (same original id) in every decision
+            var representativeIds = SearchedPerson.GroupBy(p => p.OriginalPersonId ?? -p.PersonId).Select(g => g.Min(x => x.PersonId));
+            var distinctPersons = dataDb.Person.AsNoTracking().Where(p => representativeIds.Contains(p.PersonId));
+            var total = doSearchFilterExist ? distinctPersons.Count() : 0;
 
             ViewData["Count"] = Count;
-            ViewData["MaxPages"] = (int)(SearchedPerson.Count() / Count);
+            ViewData["MaxPages"] = Search.SearchQueries.PageCount(total, Count);
+            ViewData["TotalCount"] = total;
             ViewData["CurrentPage"] = page;
+            ViewData["q"] = q ?? "";
             ViewData["FirstName"] = FirstName ?? "";
             ViewData["FatherName"] = FatherName ?? "";
             ViewData["LastName"] = LastName ?? "";
@@ -164,25 +172,22 @@ namespace ReservationPro.Controllers
             ViewData["nationalNo"] = nationalNo ?? "";
             ViewData["identityNo"] = identityNo ?? "";
 
-            var pagedList = SearchedPerson.ToPagedList(page, Count);
-            var result = pagedList.ToList();
-
-            return View(doSearchFilterExist ? result : new List<Person>());
-
-
-            //var SearchedPerson = db.Person.AsQueryable();//?
-            //if (String.IsNullOrWhiteSpace(FirstName))
-            //    SearchedPerson = db.Person.Where(detail => detail.FirstName.Contains(FirstName));
-            //if (String.IsNullOrWhiteSpace(FatherName))
-            //    SearchedPerson = db.Person.Where(x => x.FatherName.Contains(FatherName));
-            //if (String.IsNullOrWhiteSpace(LastName))
-            //    SearchedPerson = db.Person.Where(x => x.LastName.Contains(LastName));
-            //if (String.IsNullOrWhiteSpace(MotherName))
-            //    SearchedPerson = db.Person.Where(x => x.MotherName.Contains(MotherName));
-            //if (String.IsNullOrWhiteSpace(nationalNo))
-            //    SearchedPerson = db.Person.Where(x => x.NationalNumber == nationalNo);
-            //if (String.IsNullOrWhiteSpace(identityNo))
-            //    SearchedPerson = db.Person.Where(x => x.IdentityNumber == identityNo);
+            if (!doSearchFilterExist)
+            {
+                return View(new List<Person>());
+            }
+            var result = Search.SearchQueries.RankByName(distinctPersons, rankText)
+                .Skip((page - 1) * Count).Take(Count)
+                .Include(p => p.Nationality)
+                .ToList();
+            var originalIds = result.Where(p => p.OriginalPersonId.HasValue).Select(p => p.OriginalPersonId.Value).Distinct().ToList();
+            var decisionCounts = dataDb.Person.AsNoTracking()
+                .Where(p => p.OriginalPersonId != null && originalIds.Contains(p.OriginalPersonId.Value))
+                .GroupBy(p => p.OriginalPersonId.Value).Select(g => new { g.Key, N = g.Count() })
+                .ToDictionary(x => x.Key, x => x.N);
+            ViewData["DecisionCounts"] = result.ToDictionary(p => p.PersonId ?? 0,
+                p => p.OriginalPersonId.HasValue && decisionCounts.TryGetValue(p.OriginalPersonId.Value, out var n) ? n : 1);
+            return View(result);
         }
 
 
@@ -192,32 +197,48 @@ namespace ReservationPro.Controllers
             PersonDetailsViewModel model = new PersonDetailsViewModel();
 
             var p = dataDb.Person.SingleOrDefault(x => x.PersonId == ID);
+            if (p == null)
+            {
+                return NotFound();
+            }
             model.Person = p;
             model.PersonDetailsDecisionElements = new List<PersonDetailsDecisionElement>();
 
             // TODO refactor this by storing FOREIGN KEYS of all fields in the models when parsing them (wihtout necessarily using them wiht EF Core for relations)
-            IQueryable<DesisionSequesterDetailsElement> allSequesterDetailsQueryable = null;
-            if (String.IsNullOrWhiteSpace(p.NationalNumber) || p.NationalNumber == "0" || p.NationalNumber == "لا يوجد")
+            // all decisions of this person: same person id from the national system, same national number
+            // (compared normalized: "01030090963" = "1030090963"), or, without a national number, same full name + mother
+            var originalId = p.OriginalPersonId;
+            var nationalKey = Search.ArabicNormalizer.NormalizeIdentifier(p.NationalNumber);
+            var hasNational = ReservationPro.Matching.NameMatcher.IsMatchableIdentifier(nationalKey, 5);
+            var rawNational = p.NationalNumber;
+            IQueryable<DesisionSequesterDetailsElement> allSequesterDetailsQueryable;
+            if (hasNational)
             {
-                // does NOT have NationalNumber -- use for comparison: 1. First Name, 2. Last Name, 3. FatherName 4. MotherName
-                allSequesterDetailsQueryable = dataDb.DesisionSequesterDetailsElements.Where(x => x.RequesterDetail.Person.FirstName == p.FirstName && x.RequesterDetail.Person.LastName == p.LastName && x.RequesterDetail.Person.FatherName == p.FatherName && x.RequesterDetail.Person.MotherName == p.MotherName);
+                allSequesterDetailsQueryable = dataDb.DesisionSequesterDetailsElements.Where(x =>
+                    (originalId != null && x.RequesterDetail.Person.OriginalPersonId == originalId)
+                    || x.RequesterDetail.Person.SearchNationalNumber == nationalKey
+                    || x.RequesterDetail.Person.NationalNumber == rawNational);
             }
             else
-            {                                   
-                // has NationalNumber
-              //  var person1=dataDb.Person.FirstOrDefault(x => x.NationalNumber == p.NationalNumber);
-               //var x= dataDb.RequesterDetail.Where(a => a.PersonId == person1.PersonId);
-                allSequesterDetailsQueryable = dataDb.DesisionSequesterDetailsElements.Where(x => x.RequesterDetail.Person.NationalNumber == p.NationalNumber);
+            {
+                allSequesterDetailsQueryable = dataDb.DesisionSequesterDetailsElements.Where(x =>
+                    (originalId != null && x.RequesterDetail.Person.OriginalPersonId == originalId)
+                    || (x.RequesterDetail.Person.FirstName == p.FirstName && x.RequesterDetail.Person.LastName == p.LastName
+                        && x.RequesterDetail.Person.FatherName == p.FatherName && x.RequesterDetail.Person.MotherName == p.MotherName));
             }
 
             var allSequesterDetails = allSequesterDetailsQueryable.ToList();
             var allProvisionallySeizedEntitiesIDs = allSequesterDetails.Select(x => x.ProvisionallySeizedEntityId);
             List<ProvisionallySeizedEntity> allProvisionallySeizedEntities = dataDb.provisionallySeizedEntities.Where(x => allProvisionallySeizedEntitiesIDs.Contains(x.ProvisionallySeizedEntityId)).ToList();
+            var executedOriginalIds = allProvisionallySeizedEntities.Select(e => e.ProvisionallySeizedEntityOriginalId).Distinct().ToList();
+            var executedDecisionsLookup = appDb.ExecutedDecisions.Where(d => executedOriginalIds.Contains(d.ProvisionallySeizedEntityOriginalId)).ToList()
+                .GroupBy(d => d.ProvisionallySeizedEntityOriginalId).ToDictionary(g => g.Key ?? -1, g => g.First());
             foreach (var sequesterDetail in allSequesterDetails)
             {
                 var provisionallySeizedEntity = allProvisionallySeizedEntities.Find(x => x.ProvisionallySeizedEntityId == sequesterDetail.ProvisionallySeizedEntityId);
                
-                var executedDecision = appDb.ExecutedDecisions.Where(d => d.ProvisionallySeizedEntityOriginalId == provisionallySeizedEntity.ProvisionallySeizedEntityOriginalId).FirstOrDefault();
+                if (provisionallySeizedEntity == null) continue;
+                executedDecisionsLookup.TryGetValue(provisionallySeizedEntity.ProvisionallySeizedEntityOriginalId ?? -1, out var executedDecision);
                 var decisionViewModel = new DecisionViewModel()
                 {
                     ProvisionallySeizedEntity = provisionallySeizedEntity,
@@ -243,6 +264,8 @@ namespace ReservationPro.Controllers
           int page = 1, int Count = 200)
 
         {
+            page = Math.Max(1, page);
+            Count = Math.Clamp(Count, 10, 500);
             //    var SearchedLegalPerson = db.RequesterDetail.AsQueryable();//?
             //    if (name != string.Empty)
             //        SearchedLegalPerson = db.RequesterDetail.Where(x => x.PersonLegalPerson.LegalPerson.Name.Contains(name));
@@ -263,7 +286,7 @@ namespace ReservationPro.Controllers
             if (!String.IsNullOrWhiteSpace(name))
             {
                 doSearchFilterExist = true;
-                SearchedLegalPerson = SearchedLegalPerson.Where(x => x.PersonLegalPerson.LegalPerson.Name.Contains(name)).Distinct();
+                SearchedLegalPerson = Search.SearchQueries.FilterCompanyName(SearchedLegalPerson, name);
             }
 
             if (!String.IsNullOrWhiteSpace(companyRecord))
@@ -292,7 +315,7 @@ namespace ReservationPro.Controllers
                 SearchedLegalPerson = SearchedLegalPerson.Where(x => x.PersonLegalPerson.Person.LastName.Contains(CompanyOwnerLN));
             }
             ViewData["Count"] = Count;
-            ViewData["MaxPages"] = (int)(SearchedLegalPerson.Count() / Count);
+            ViewData["MaxPages"] = Search.SearchQueries.PageCount(doSearchFilterExist ? SearchedLegalPerson.Count() : 0, Count);
             ViewData["CurrentPage"] = page;
             ViewData["name"] = name ?? "";
             ViewData["companyRecord"] = companyRecord ?? "";
@@ -313,6 +336,10 @@ namespace ReservationPro.Controllers
             PersonLegalPersonDetailsViewModel model = new PersonLegalPersonDetailsViewModel();
 
             var plp = dataDb.PersonLegalPersons.SingleOrDefault(x => x.PersonLegalPersonId == personLegalPersonId);
+            if (plp == null)
+            {
+                return NotFound();
+            }
             model.PersonLegalPerson = plp;
             model.PersonLegalPersonDetailsDecisionElements = new List<PersonLegalPersonDetailsDecisionElement>();
 
@@ -334,10 +361,14 @@ namespace ReservationPro.Controllers
             var allSequesterDetails = allSequesterDetailsQueryable.ToList();
             var allProvisionallySeizedEntitiesIDs = allSequesterDetails.Select(x => x.ProvisionallySeizedEntityId);
             List<ProvisionallySeizedEntity> allProvisionallySeizedEntities = dataDb.provisionallySeizedEntities.Where(x => allProvisionallySeizedEntitiesIDs.Contains(x.ProvisionallySeizedEntityId)).ToList();
+            var executedOriginalIds = allProvisionallySeizedEntities.Select(e => e.ProvisionallySeizedEntityOriginalId).Distinct().ToList();
+            var executedDecisionsLookup = appDb.ExecutedDecisions.Where(d => executedOriginalIds.Contains(d.ProvisionallySeizedEntityOriginalId)).ToList()
+                .GroupBy(d => d.ProvisionallySeizedEntityOriginalId).ToDictionary(g => g.Key ?? -1, g => g.First());
             foreach (var sequesterDetail in allSequesterDetails)
             {
                 var provisionallySeizedEntity = allProvisionallySeizedEntities.Find(x => x.ProvisionallySeizedEntityId == sequesterDetail.ProvisionallySeizedEntityId);
-                var executedDecision = appDb.ExecutedDecisions.Where(d => d.ProvisionallySeizedEntityOriginalId == provisionallySeizedEntity.ProvisionallySeizedEntityOriginalId).FirstOrDefault();
+                if (provisionallySeizedEntity == null) continue;
+                executedDecisionsLookup.TryGetValue(provisionallySeizedEntity.ProvisionallySeizedEntityOriginalId ?? -1, out var executedDecision);
                 var decisionViewModel = new DecisionViewModel()
                 {
                     ProvisionallySeizedEntity = provisionallySeizedEntity,
@@ -415,6 +446,8 @@ namespace ReservationPro.Controllers
         public IActionResult SearchVehicle(string PlateNumber, string Color, string Model, string CityArabicName, string CityEnglishName, int page = 1, int Count = 200)
 
         {
+            page = Math.Max(1, page);
+            Count = Math.Clamp(Count, 10, 500);
             var doSearchFilterExist = false;
             var SearchedMoney = dataDb.RequesterDetail.AsQueryable();//?
 
@@ -452,7 +485,7 @@ namespace ReservationPro.Controllers
             ViewData["CityArabicName"] = CityArabicName ?? "";
             ViewData["CityEnglishName"] = CityEnglishName ?? "";
 
-            ViewData["MaxPages"] = (int)(SearchedMoney.Count() / Count);
+            ViewData["MaxPages"] = Search.SearchQueries.PageCount(doSearchFilterExist ? SearchedMoney.Count() : 0, Count);
             ViewData["CurrentPage"] = page;
             var pagedList = SearchedMoney.ToPagedList(page, Count);
             var result = pagedList.ToList();
@@ -466,6 +499,8 @@ namespace ReservationPro.Controllers
             , int page = 1, int Count = 200)
 
         {
+            page = Math.Max(1, page);
+            Count = Math.Clamp(Count, 10, 500);
             var doSearchFilterExist = false;
             var SearchedMoney = dataDb.RequesterDetail.AsQueryable();
             if (!String.IsNullOrWhiteSpace(RealEstateNumber))
@@ -509,7 +544,7 @@ namespace ReservationPro.Controllers
             ViewData["CityArabicName"] = CityArabicName ?? "";
             ViewData["CityEnglishName"] = CityEnglishName ?? "";
 
-            ViewData["MaxPages"] = (int)(SearchedMoney.Count() / Count);
+            ViewData["MaxPages"] = Search.SearchQueries.PageCount(doSearchFilterExist ? SearchedMoney.Count() : 0, Count);
             ViewData["CurrentPage"] = page;
             var pagedList = SearchedMoney.ToPagedList(page, Count);
             var result = pagedList.ToList();
@@ -532,7 +567,7 @@ namespace ReservationPro.Controllers
             {
                 hasAppliedFilter = true;
                 ViewData["DecisionNumber"] = DecisionNumber;
-                SearchedDecision = SearchedDecision.Where(x => x.Number.Contains(DecisionNumber));
+                SearchedDecision = Search.SearchQueries.FilterDecisionNumber(SearchedDecision, DecisionNumber);
             }
 
             // BasicDecisionNumber رقم القرار الأساسي
@@ -540,7 +575,7 @@ namespace ReservationPro.Controllers
             {
                 hasAppliedFilter = true;
                 ViewData["BasicDecisionNumber"] = BasicDecisionNumber;
-                SearchedDecision = SearchedDecision.Where(x => x.BasicDecisionNumber.Contains(BasicDecisionNumber));
+                SearchedDecision = Search.SearchQueries.FilterBasicDecisionNumber(SearchedDecision, BasicDecisionNumber);
             }
 
             // IssuerSide الجهة المصدرة
@@ -594,21 +629,22 @@ namespace ReservationPro.Controllers
                     SearchedDecision = SearchedDecision.Where(x => x.InsertDate >= startInsertDateTimeOffset && x.InsertDate <= endInsertDateTimeOffset);
                 }
             }
-            // ORDER BY InsertDate Descending
-            SearchedDecision = SearchedDecision.OrderByDescending(x => x.InsertDate);
+            // ORDER BY exact decision number first, then InsertDate Descending
+            SearchedDecision = Search.SearchQueries.RankDecisions(SearchedDecision, DecisionNumber);
+            page = Math.Max(1, page);
+            Count = Math.Clamp(Count, 10, 500);
 
             ViewData["Count"] = Count;
-            ViewData["MaxPages"] = (int)(SearchedDecision.Count() / Count);
+            // if no filter was applied, we return nothing since we don't want to return ALL decisions!
+            var totalDecisions = hasAppliedFilter ? SearchedDecision.Count() : 0;
+            ViewData["MaxPages"] = Search.SearchQueries.PageCount(totalDecisions, Count);
+            ViewData["TotalCount"] = totalDecisions;
             ViewData["CurrentPage"] = page;
 
-            // if no filter was applied, we return nothing since we don't want to return ALL decisions!
-            if (!hasAppliedFilter)
-            {
-                SearchedDecision = new List<ProvisionallySeizedEntity>().AsQueryable();
-            }
-
-            // ProvisionallySeizedEntity PagedList
-            var pagedList = SearchedDecision.ToPagedList(page, Count).ToList();
+            // ProvisionallySeizedEntity page
+            var pagedList = hasAppliedFilter
+                ? SearchedDecision.Skip((page - 1) * Count).Take(Count).ToList()
+                : new List<ProvisionallySeizedEntity>();
 
             // ProvisionallySeizedEntity OriginalIds
             var entitiesOriginalIds = pagedList.Select(e => e.ProvisionallySeizedEntityOriginalId).ToList();
@@ -652,6 +688,10 @@ namespace ReservationPro.Controllers
                 // decision = dataDb.provisionallySeizedEntities.Where(entity => entity.Number.Contains(decisionNumber)).FirstOrDefault();
             }
 
+            if (decision == null)
+            {
+                return NotFound();
+            }
             var executedDecision = appDb.ExecutedDecisions.Where(d => d.ProvisionallySeizedEntityOriginalId == decision.ProvisionallySeizedEntityOriginalId).FirstOrDefault();
             var decisionViewModel = new DecisionViewModel
             {

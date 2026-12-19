@@ -1,0 +1,244 @@
+@model ReservationPro.Controllers.DecisionImportController.LogsViewModel
+@using ReservationPro.Parser
+@using ReservationPro.Matching
+@using ReservationPro.Models
+@{
+    ViewData["Title"] = "سجل العمليات والإحصائيات";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    Func<DateTimeOffset?, string> fmt = d => d.HasValue ? d.Value.ToLocalTime().ToString("yyyy/MM/dd HH:mm:ss") : "-";
+    Func<DateTime?, string> fmtDay = d => d.HasValue ? d.Value.ToString("yyyy/MM/dd HH:mm") : "-";
+    var isSuper = User.IsInRole(ReservationPro.Security.SuperAdmin.Role);
+    var dl = DecisionDownloader.Status;
+    var matchRunning = CustomerMatchingService.IsRunning;
+    var lastMatch = CustomerMatchingService.LastRun;
+    var kindNames = new Dictionary<string, string>
+    {
+        [SyncLogKind.Download] = "تحميل من المنظومة",
+        [SyncLogKind.Import] = "إدخال ملف",
+        [SyncLogKind.Match] = "مطابقة",
+        [SyncLogKind.Customers] = "رفع ملف العملاء",
+        [SyncLogKind.Refetch] = "إعادة سحب",
+    };
+    var statusNames = new Dictionary<string, string>
+    {
+        [SyncLogStatus.Ok] = "تم",
+        [SyncLogStatus.NothingNew] = "لا جديد",
+        [SyncLogStatus.Failed] = "فشل",
+        [SyncLogStatus.Skipped] = "سبق إدخاله",
+        [SyncLogStatus.Started] = "بدأ",
+    };
+    string K(string k) => k != null && kindNames.TryGetValue(k, out var v) ? v : k;
+    string S(string s) => s != null && statusNames.TryGetValue(s, out var v) ? v : s;
+    var isToday = Model.Day == DateTime.Today;
+    // quarters with activity, plus (today) the last hour so a quiet period shows as 0
+    var activeBuckets = Model.Buckets.Where(b => b.Downloads + b.DecisionsInserted + b.DetailsAdded + b.NewMatches + b.Failures > 0
+        || (isToday && b.Start <= DateTime.Now && b.Start > DateTime.Now.AddHours(-1))).ToList();
+}
+@if (isToday)
+{
+    <meta http-equiv="refresh" content="60" />
+}
+
+<div dir="rtl" style="margin-top:20px; background:#fff; color:#222; padding:15px 20px; border-radius:6px">
+    <a href='@Url.Action("Index", "DecisionImport")'><b><u>عودة إلى إدارة ملفات القرارات</u></b></a>
+    @if (isSuper)
+    {
+        <span> | </span><a href='@Url.Action("Index", "SuperAdmin")'><b><u>لوحة دارسوفت (إعادة سحب فترة)</u></b></a>
+    }
+
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-success" style="margin-top:15px">@TempData["Message"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger" style="margin-top:15px">@TempData["Error"]</div>
+    }
+    @if (Model.Error != null)
+    {
+        <div class="alert alert-warning" style="margin-top:15px">
+            تعذر قراءة السجل من قاعدة البيانات. تأكد من تطبيق تحديث قاعدة البيانات (SyncLogs).<br /><small>@Model.Error</small>
+        </div>
+    }
+
+    <h3>حالة النظام الآن</h3>
+    <table class="table table-bordered" style="max-width:900px">
+        <tr>
+            <th style="width:260px">السحب التلقائي من المنظومة الوطنية</th>
+            <td>
+                @if (!Model.DownloadEnabled)
+                {
+                    <span class="label label-default" style="font-size:13px">مطفأ من الإعدادات</span>
+                }
+                else if (Model.ServiceStarting)
+                {
+                    <span class="label label-info" style="font-size:13px">بدأ التشغيل للتو، بانتظار أول دورة</span>
+                }
+                else if (Model.ServiceAlive && dl.ConsecutiveFailures == 0)
+                {
+                    <span class="label label-success" style="font-size:13px">شغّال</span>
+                }
+                else if (Model.ServiceAlive)
+                {
+                    <span class="label label-warning" style="font-size:13px">شغّال لكن الاتصال بالمنظومة الوطنية يفشل</span>
+                }
+                else
+                {
+                    <span class="label label-danger" style="font-size:13px">متوقف (لم تكتمل دورة منذ أكثر من @(Model.IntervalMinutes * 2) دقيقة)</span>
+                }
+                &nbsp; كل @Model.IntervalMinutes دقيقة. آخر دورة: @fmt(ParserTimedHostedService.LastCycleFinished)
+                @if (dl.ConsecutiveFailures > 0)
+                {
+                    <br /><span class="text-danger">فشل متتالي: @dl.ConsecutiveFailures مرة. آخر خطأ: @dl.LastError</span>
+                }
+                <br /><small>آخر محاولة: @fmt(dl.LastAttempt) — الفترة: @dl.LastWindow — النتيجة: @dl.LastResult — آخر تحميل ناجح: @fmt(dl.LastSuccess)</small>
+            </td>
+        </tr>
+        <tr>
+            <th>المطابقة مع عملاء البنك</th>
+            <td>
+                @if (matchRunning)
+                {
+                    <span class="label label-warning" style="font-size:13px">تعمل الآن</span>
+                }
+                else
+                {
+                    <span class="label label-success" style="font-size:13px">جاهزة (تعمل تلقائياً بعد كل قرارات أو عملاء جدد)</span>
+                }
+                <br /><small>
+                    آخر مطابقة: @fmt(CustomerMatchingService.LastRunAt)
+                    @if (lastMatch != null)
+                    {
+                        <span> — مطابقات جديدة: @lastMatch.NewMatches</span>
+                        @if (lastMatch.Error != null)
+                        {
+                            <span class="text-danger"> — خطأ: @lastMatch.Error</span>
+                        }
+                    }
+                    <br />بانتظار المطابقة: @Model.PendingPersons شخص/شركة، @Model.PendingCustomers عميل
+                </small>
+            </td>
+        </tr>
+    </table>
+
+    <h3>الإحصائيات كل ربع ساعة</h3>
+    <form method="get" asp-action="Logs" class="form-inline" style="margin-bottom:10px">
+        <label>اليوم:</label>
+        <input type="date" name="day" value="@Model.Day.ToString("yyyy-MM-dd")" class="form-control" />
+        <button type="submit" class="btn btn-default">عرض</button>
+        <a class="btn btn-link" href='@Url.Action("Logs", new { day = Model.Day.AddDays(-1).ToString("yyyy-MM-dd") })'>اليوم السابق</a>
+        @if (!isToday)
+        {
+            <a class="btn btn-link" href='@Url.Action("Logs", new { day = Model.Day.AddDays(1).ToString("yyyy-MM-dd") })'>اليوم التالي</a>
+        }
+    </form>
+    <p>
+        مجموع اليوم: <b>@Model.DayDecisionsInserted</b> قرار جديد، <b>@Model.DayDetailsAdded</b> شخص/شركة أضيفت لقرارات موجودة،
+        <b>@Model.DayNewMatches</b> مطابقة جديدة، <b>@Model.DayDownloads</b> تحميل ناجح، <b class="@(Model.DayFailures > 0 ? "text-danger" : "")">@Model.DayFailures</b> فشل.
+    </p>
+    <div style="max-height:420px; overflow-y:auto; max-width:900px">
+        <table class="table table-condensed table-striped table-bordered" id="bucketsTable">
+            <thead>
+                <tr><th>الفترة</th><th>عمليات تحميل</th><th>قرارات جديدة</th><th>أشخاص/شركات مضافة</th><th>مطابقات جديدة</th><th>أخطاء</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var b in activeBuckets.OrderByDescending(b => b.Start))
+                {
+                    <tr class="@(b.Failures > 0 ? "danger" : (b.DecisionsInserted > 0 ? "success" : ""))">
+                        <td>@b.Start.ToString("HH:mm") - @b.Start.AddMinutes(15).ToString("HH:mm")</td>
+                        <td>@b.Downloads</td>
+                        <td><b>@b.DecisionsInserted</b></td>
+                        <td>@b.DetailsAdded</td>
+                        <td>@b.NewMatches</td>
+                        <td>@b.Failures</td>
+                    </tr>
+                }
+                @if (!activeBuckets.Any())
+                {
+                    <tr><td colspan="6">لا توجد عمليات مسجلة في هذا اليوم.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h3 id="failures">قرارات لم تنزل على النظام (بحاجة لإعادة سحب وإدخال)</h3>
+    <p>
+        @if (Model.ShowResolved)
+        {
+            <a href='@Url.Action("Logs", new { day = Model.Day.ToString("yyyy-MM-dd") })'>إخفاء ما تمت معالجته</a>
+        }
+        else
+        {
+            <a href='@Url.Action("Logs", new { day = Model.Day.ToString("yyyy-MM-dd"), showResolved = true })'>عرض ما تمت معالجته أيضاً</a>
+        }
+        @if (!isSuper)
+        {
+            <small> — إعادة السحب يقوم بها فريق الدعم الفني.</small>
+        }
+    </p>
+    <table class="table table-condensed table-bordered" id="failuresTable">
+        <thead>
+            <tr><th>التاريخ والوقت</th><th>العملية</th><th>فترة القرارات</th><th>الملف</th><th>الخطأ</th><th>الحالة</th>@if (isSuper){<th></th>}</tr>
+        </thead>
+        <tbody>
+            @foreach (var f in Model.Failures)
+            {
+                <tr class="@(f.Resolved ? "" : "danger")">
+                    <td>@fmt(f.StartedAt)</td>
+                    <td>@K(f.Kind) <small>(@f.Source)</small></td>
+                    <td>@(f.WindowFrom.HasValue ? fmtDay(f.WindowFrom) + " → " + fmtDay(f.WindowTo) : "-")</td>
+                    <td><small>@f.FileName</small></td>
+                    <td><small>@f.Error</small></td>
+                    <td>@(f.Resolved ? "تمت المعالجة" : "بانتظار إعادة السحب")</td>
+                    @if (isSuper)
+                    {
+                        <td>
+                            @if (!f.Resolved && f.WindowFrom.HasValue)
+                            {
+                                <form asp-action="Refetch" asp-controller="SuperAdmin" method="post">
+                                    <input type="hidden" name="from" value="@f.WindowFrom.Value.ToString("yyyy-MM-dd")" />
+                                    <input type="hidden" name="to" value="@((f.WindowTo ?? f.WindowFrom).Value.ToString("yyyy-MM-dd"))" />
+                                    <input type="hidden" name="resolvesLogId" value="@f.Id" />
+                                    <button type="submit" class="btn btn-xs btn-warning">إعادة سحب وإدخال ومطابقة</button>
+                                </form>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+            @if (!Model.Failures.Any())
+            {
+                <tr><td colspan="7">لا توجد أخطاء بانتظار المعالجة.</td></tr>
+            }
+        </tbody>
+    </table>
+
+    <h3>آخر العمليات</h3>
+    <div class="table-responsive">
+    <table class="table table-condensed table-striped table-bordered" id="recentTable" style="font-size:12px">
+        <thead>
+            <tr><th>الوقت</th><th>العملية</th><th>النتيجة</th><th>فترة القرارات</th><th>الملف</th><th>مقروء</th><th>جديد</th><th>مضاف</th><th>موجود</th><th>مطابقات</th><th>عملاء جدد/محدثون</th><th>المستخدم</th><th>ملاحظة</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var l in Model.Recent)
+            {
+                <tr class="@(l.Status == SyncLogStatus.Failed && !l.Resolved ? "danger" : "")">
+                    <td>@fmt(l.StartedAt)</td>
+                    <td>@K(l.Kind)</td>
+                    <td>@S(l.Status)</td>
+                    <td>@(l.WindowFrom.HasValue ? fmtDay(l.WindowFrom) + " → " + fmtDay(l.WindowTo) : "")</td>
+                    <td>@l.FileName</td>
+                    <td>@l.DecisionsRead</td>
+                    <td>@l.DecisionsInserted</td>
+                    <td>@l.DetailsAdded</td>
+                    <td>@l.DecisionsExisting</td>
+                    <td>@l.NewMatches</td>
+                    <td>@(l.CustomersAdded.HasValue || l.CustomersUpdated.HasValue ? $"{l.CustomersAdded ?? 0} / {l.CustomersUpdated ?? 0}" : "")</td>
+                    <td>@l.UserName</td>
+                    <td>@l.Message @if (l.Error != null) { <span class="text-danger">@l.Error</span> }</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    </div>
+</div>

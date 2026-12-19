@@ -90,9 +90,8 @@ public static class SKBAppConfiguration
         }
 #pragma warning restore
 
-        // TODO REMOVE THIS DEBUG OPTION!!!!!!!!
-        // log sensitive data
-        options.EnableSensitiveDataLogging();
+        // SECURITY/PERF (Dec 2026): EnableSensitiveDataLogging removed - it wrote customer/decision
+        // values into logs and exception messages.
     }
 
     /// <summary>

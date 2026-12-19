@@ -20,6 +20,12 @@ namespace ReservationPro.Models
         {
             base.OnModelCreating(modelBuilder);
 
+            // - - - PERFORMANCE indexes - - -
+            modelBuilder.Entity<BankCustomer>().HasIndex(c => c.FuzzyMatched).HasFilter("[FuzzyMatched] = 0").HasDatabaseName("IX_BankCustomers_NotMatched");
+            modelBuilder.Entity<SyncLog>().HasIndex(l => l.StartedAt).HasDatabaseName("IX_SyncLogs_StartedAt");
+            modelBuilder.Entity<SyncLog>().HasIndex(l => new { l.Status, l.Resolved }).HasDatabaseName("IX_SyncLogs_Status");
+            modelBuilder.Entity<ExecutedDecision>().HasIndex(d => d.ProvisionallySeizedEntityOriginalId);
+
             // seed city data
             modelBuilder.Entity<CityTbl>().HasData(
                 new CityTbl
@@ -121,5 +127,6 @@ namespace ReservationPro.Models
         public DbSet<BankCustomer> BankCustomers { get; set; }
         public DbSet<FuzzyMatchedCustomer> FuzzyMatchedCustomers { get; set; }
         public DbSet<FuzzyMatchingLog> FuzzyMatchingLogs { get; set; }
+        public DbSet<SyncLog> SyncLogs { get; set; }
     }
 }

@@ -21,8 +21,36 @@ namespace ReservationPro.Configuration
 
         /// Initialized in Startup.cs
         public static bool isProduction = false;
-        public static string AppSettingsFileName { get { return SKBConfiguration.isProduction ? "appsettings.production.json" : "appsettings.json"; } }
+        /// The settings file that runtime values (last download date, current DB instance) are written to.
+        /// Production servers usually only have appsettings.json: writing to a missing
+        /// appsettings.production.json silently failed, so the last download date never moved forward.
+        public static string AppSettingsFileName
+        {
+            get
+            {
+                if (isProduction)
+                {
+                    foreach (var name in new[] { "appsettings.Production.json", "appsettings.production.json" })
+                    {
+                        if (System.IO.File.Exists(System.IO.Path.Combine(ContentRootPath, name))) return name;
+                    }
+                }
+                return "appsettings.json";
+            }
+        }
 
+
+        /// The folder where every download was copied by the old version (hard-coded there).
+        public const string LegacyDownloadBackupDirectory = @"C:\backup\cust-checker\ResDecBACKUP";
+
+        /// SKBApp:DownloadBackupDirectory; empty = no backup copy. When the key is missing (an appsettings.json kept
+        /// from the old version) the old hard-coded folder is used if it exists, so it is also cleaned after RetentionDays.
+        public static string DownloadBackupDirectory(Microsoft.Extensions.Configuration.IConfiguration configuration)
+        {
+            var configured = configuration["SKBApp:DownloadBackupDirectory"];
+            if (configured != null) return string.IsNullOrWhiteSpace(configured) ? null : configured;
+            return System.OperatingSystem.IsWindows() && System.IO.Directory.Exists(LegacyDownloadBackupDirectory) ? LegacyDownloadBackupDirectory : null;
+        }
 
         // - - - Directories (GETTERS) - - -
         // Partial JSON input files directory path -- This is where final JSON files are stored.

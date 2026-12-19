@@ -44,84 +44,56 @@ namespace ReservationPro.Converters
         /// <returns></returns>
         public static DateTimeOffset? ConvertServerDateTimeStringToUTCDateTime(string dateTimeString)
         {
-            DateTimeOffset utcDateTime = DateTimeOffset.UtcNow;
-            Hashtable timezoneLookup = GetTimeZoneAbbreviationLookup();
-            CultureInfo provider = CultureInfo.CurrentCulture;
-
-            if (dateTimeString == null)
+            // FIX (Dec 2026): the previous implementation
+            //  - parsed with CultureInfo.CurrentCulture (AM/PM fail on an Arabic-culture server),
+            //  - returned DateTimeOffset.MinValue / UtcNow when parsing failed (wrong dates stored silently).
+            // Now: strict, culture-independent parsing; unknown formats return null.
+            if (string.IsNullOrWhiteSpace(dateTimeString))
             {
                 return null;
             }
+            var s = dateTimeString.Trim();
 
-            // Valid Date Time -- no need for further processing
-            if (DateTimeOffset.TryParse(dateTimeString, out utcDateTime))
+            // Server format, e.g. "2019-12-22 00:00 AM EST", "2020-01-07 14:53 PM EST", "1972-05-01 00:00 AM EDT".
+            // As before, the time zone abbreviation is ignored and the value is kept as-is in UTC
+            // so that dates never shift by a day.
+            var m = ServerDateRegex.Match(s);
+            if (m.Success)
             {
-                utcDateTime = utcDateTime.ToUniversalTime();
-                return utcDateTime;
-            }
-
-            // Example input: "2015-01-06 00:00 AM EET"
-            string[] splittedStringElements = dateTimeString.Split(DateTimeStringDelimiters); // expecting 6 fields
-
-            // invalid number of fields
-            if (splittedStringElements.Length - 1 < TimeZoneElementIndex)
-            {
-                return utcDateTime;
-            }
-
-            // Replace AmPm designator with the correct one (e.g. arabic version of AM/PM or English lower-cased version of AM/PM)
-            var amPmDesignator = splittedStringElements[AmPmDesignatorIndex];
-            if (amPmDesignator.ToUpper() == "AM" || amPmDesignator == "ص")
-            {
-                amPmDesignator = "AM";
-            }
-            else if (amPmDesignator.ToUpper() == "PM" || amPmDesignator == "م")
-            {
-                amPmDesignator = "PM";
-            }
-            else
-            {
-                amPmDesignator = "AM";
-            }
-            splittedStringElements[AmPmDesignatorIndex] = amPmDesignator;
-
-            // Replace timezone abbreviation with the utc offset
-            //splittedStringElements[TimeZoneElementIndex] = (string)timezoneLookup[splittedStringElements[TimeZoneElementIndex]];
-            // See documentation comments of `GetTimeZoneAbbreviationLookup`
-            // - NO NEED to have timezone, this makes dates stored incorrectly in DB.
-            // - Here we are just assuming provided date is in UTC because we don't want the date to change!
-            // - Alternatively we can use complement/return incorrect offset from orignal datetime within this function before returning with: `utcDateTime.Add(utcDateTime.Offset)`
-            // https://en.wikipedia.org/wiki/UTC%C2%B100:00   https://en.wikipedia.org/wiki/List_of_UTC_time_offsets#UTC%C2%B100:00,_Z
-            splittedStringElements[TimeZoneElementIndex] = "+00";
-
-            string selectedDateTimeFormat;
-            // select proper timezone format, zzz if minutes are specified, zz otherwise
-            if (splittedStringElements[TimeZoneElementIndex].Contains(":"))
-            {
-                // e.g. ACDT;UTC+10:30
-                selectedDateTimeFormat = DateTimeFormatHoursMinutes;
-            }
-            else
-            {
-                // e.g. EET;UTC+02 or UTC;Z
-                selectedDateTimeFormat = DateTimeFormatHoursOnly;
+                var year = int.Parse(m.Groups["y"].Value, CultureInfo.InvariantCulture);
+                var month = int.Parse(m.Groups["mo"].Value, CultureInfo.InvariantCulture);
+                var day = int.Parse(m.Groups["d"].Value, CultureInfo.InvariantCulture);
+                var hour = m.Groups["h"].Success ? int.Parse(m.Groups["h"].Value, CultureInfo.InvariantCulture) : 0;
+                var minute = m.Groups["mi"].Success ? int.Parse(m.Groups["mi"].Value, CultureInfo.InvariantCulture) : 0;
+                var second = m.Groups["s"].Success ? int.Parse(m.Groups["s"].Value, CultureInfo.InvariantCulture) : 0;
+                var designator = m.Groups["tt"].Success ? m.Groups["tt"].Value.ToUpperInvariant() : null;
+                if (designator == "PM" || designator == "م")
+                {
+                    if (hour < 12) hour += 12;
+                }
+                else if (designator == "AM" || designator == "ص")
+                {
+                    if (hour == 12) hour = 0;
+                }
+                if (month < 1 || month > 12 || day < 1 || day > DateTime.DaysInMonth(Math.Clamp(year, 1, 9999), month) || hour > 23 || minute > 59 || second > 59)
+                {
+                    return null;
+                }
+                return new DateTimeOffset(year, month, day, hour, minute, second, TimeSpan.Zero);
             }
 
-            var constructredDateTimeString = string.Join(" ", splittedStringElements);
-            try
+            // ISO 8601 or anything with an explicit numeric offset
+            if (DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
             {
-                //DateTimeOffset.TryParseExact()
-                DateTimeOffset.TryParseExact(constructredDateTimeString, selectedDateTimeFormat, provider, System.Globalization.DateTimeStyles.AdjustToUniversal, out utcDateTime);
-                //utcDateTime = DateTimeOffset.ParseExact(constructredDateTimeString, selectedDateTimeFormat, provider).ToUniversalTime();
-                //Console.WriteLine("{0} converts to {1} via format {2}.", constructredDateTimeString, utcDateTime.ToString(), selectedDateTimeFormat);
-            }
-            catch (FormatException)
-            {
-                //Console.WriteLine("{0} is not in the correct format.", dateTimeString);
+                return parsed.ToUniversalTime();
             }
 
-            return utcDateTime;
+            return null;
         }
+
+        private static readonly System.Text.RegularExpressions.Regex ServerDateRegex = new System.Text.RegularExpressions.Regex(
+            @"^(?<y>\d{4})[-/ ](?<mo>\d{1,2})[-/ ](?<d>\d{1,2})(?:[ T]+(?<h>\d{1,2}):(?<mi>\d{2})(?::(?<s>\d{2}))?)?(?:\s*(?<tt>AM|PM|am|pm|ص|م))?(?:\s*[A-Za-z]{1,6}(?:[+-]\d{1,2}(?::?\d{2})?)?)?$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         /// <summary>
         /// This is kept for historical reasons. In case timezone lookup is needed again.

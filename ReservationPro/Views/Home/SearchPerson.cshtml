@@ -13,6 +13,9 @@
     string MotherName = ViewData["MotherName"].ToString();
     string nationalNo=ViewData["nationalNo"].ToString();
     string identityNo=ViewData["identityNo"].ToString();
+    var decisionCounts = ViewData["DecisionCounts"] as System.Collections.Generic.Dictionary<int, int>;
+    string q = ViewData["q"]?.ToString() ?? "";
+    int totalCount = ViewData["TotalCount"] is int t ? t : 0;
 }
 }
     <a href='@Url.Action("GeneralPage", "Home")'><b><u>عودة الى القائمة الرئيسية</u></b></a>
@@ -28,30 +31,35 @@
                     <div class="row">
                         <table class="table table-hover table-responsive table-striped">
                             <tr>
+                                <td>الاسم الكامل أو جزء منه</td>
+                                <td>
+                                    <input type="text" name="q" value="@q" class="form-control" autofocus placeholder="مثال: احم الحلب  ← يجد أحمد الحلبي" />
+                                    <small class="text-muted">لا يهم الهمزة أو التاء المربوطة أو الياء أو التشكيل، ويكفي كتابة بداية الاسم. يمكن أيضاً كتابة الرقم الوطني.</small>
+                                </td>
+                            </tr>
+                            <tr>
                                 <td>الاسم الأول</td>
-                                <td><input type="text" name="FirstName" class="form-control" /></td>
+                                <td><input type="text" name="FirstName" value="@FirstName" class="form-control" /></td>
                             </tr>
                             <tr>
                                 <td>الكنية</td>
-                                <td><input type="text" name="LastName" class="form-control" /></td>
+                                <td><input type="text" name="LastName" value="@LastName" class="form-control" /></td>
                             </tr>
                             <tr>
                                 <td>اسم الأب</td>
-                                <td><input type="text" name="FatherName" class="form-control" /></td>
+                                <td><input type="text" name="FatherName" value="@FatherName" class="form-control" /></td>
                             </tr>
                             <tr>
                                 <td>اسم الأم</td>
-                                <td><input type="text" name="MotherName" class="form-control" /></td>
+                                <td><input type="text" name="MotherName" value="@MotherName" class="form-control" /></td>
                             </tr>
                             <tr>
                                 <td>الرقم الوطني</td>
-                                <td><input type="text" name="NationalNumber" class="form-control" /></td>
+                                <td><input type="text" name="nationalNo" value="@nationalNo" class="form-control" /></td>
                             </tr>
                             <tr>
                                 <td>رقم الهوية</td>
-                                <td><input type="text" name="IdentityNumber" class="form-control" /></td>
-                            </tr>
-                            <tr>
+                                <td><input type="text" name="identityNo" value="@identityNo" class="form-control" /></td>
                             </tr>
                         </table>
                     </div>
@@ -71,7 +79,10 @@
 
         <div class="panel panel-primary" id="CompanyPanel">
             <div class="panel-heading">
-
+                @if (totalCount > 0)
+                {
+                    <span>عدد النتائج: @totalCount</span>
+                }
             </div>
             <div class="panel-body">
                 <div class="row">
@@ -96,6 +107,7 @@
                             <td>الرقم الوطني</td>
                             <td>الجنس</td>
                             <td>رقم الهوية</td>
+                            <td>عدد القرارات</td>
                         </tr>
                         @foreach (var x in Model)
                         {
@@ -106,8 +118,9 @@
                                 <td>@(x?.MotherName)</td>
                                 <td>@(x?.Nationality?.ArabicName)</td>
                                 <td>@(x?.NationalNumber)</td>
-                                <td>@(x?.Gender)</td>
+                                <td>@(x?.Gender == null ? "" : (x.Gender.Value ? "أنثى" : "ذكر"))</td>
                                 <td>@(x?.IdentityNumber)</td>
+                                <td>@(decisionCounts != null && decisionCounts.TryGetValue(x.PersonId ?? 0, out var dc) ? dc : 1)</td>
 
                                 <td>
                                     <a asp-action="PersonDetails" asp-controller="Home" asp-route-id="@(x.PersonId)">عرض التفاصيل</a>
@@ -123,8 +136,15 @@
                 {
                     @for (int pageIndex = 1; pageIndex <= maxPages; pageIndex++)
                     {
-                        <a href='@Url.Action("SearchPerson", "Home", new { Page = pageIndex, Count = count ,FirstName=FirstName,
-                            FatherName=FatherName,LastName=LastName,MotherName=MotherName,nationalNo=nationalNo,identityNo=identityNo})'>@(pageIndex)</a>
+                        @if (pageIndex == currentPage)
+                        {
+                            <b>@(pageIndex)</b>
+                        }
+                        else
+                        {
+                            <a href='@Url.Action("SearchPerson", "Home", new { Page = pageIndex, Count = count, q = q, FirstName=FirstName,
+                                FatherName=FatherName,LastName=LastName,MotherName=MotherName,nationalNo=nationalNo,identityNo=identityNo})'>@(pageIndex)</a>
+                        }
                     }
                 }
                 </div>

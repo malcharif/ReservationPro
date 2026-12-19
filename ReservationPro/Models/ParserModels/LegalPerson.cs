@@ -50,5 +50,13 @@ namespace ReservationPro.Models
         public Guid? FuzzyMatchOperationGUID { get; set; }
         [JsonIgnore]
         public DateTime? FuzzyMatchDate { get; set; }
+
+        // - - - Normalized search columns (filled by Search.SearchIndexer) - - -
+        [JsonIgnore, MaxLength(400)]
+        public string SearchName { get; set; }
+        [JsonIgnore, MaxLength(400)]
+        public string SearchNameCompact { get; set; }
+        [JsonIgnore]
+        public byte? SearchIndexVersion { get; set; }
     }
 }
