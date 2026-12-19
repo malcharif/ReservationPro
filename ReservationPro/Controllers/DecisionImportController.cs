@@ -79,6 +79,94 @@ namespace ReservationPro.Controllers
             return View(model);
         }
 
+        public sealed class LogsBucket
+        {
+            public DateTime Start { get; set; }
+            public int Downloads { get; set; }
+            public int DecisionsInserted { get; set; }
+            public int DetailsAdded { get; set; }
+            public int NewMatches { get; set; }
+            public int Failures { get; set; }
+        }
+
+        public sealed class LogsViewModel
+        {
+            public DateTime Day { get; set; }
+            public System.Collections.Generic.List<LogsBucket> Buckets { get; set; } = new System.Collections.Generic.List<LogsBucket>();
+            public System.Collections.Generic.List<SyncLog> Failures { get; set; } = new System.Collections.Generic.List<SyncLog>();
+            public System.Collections.Generic.List<SyncLog> Recent { get; set; } = new System.Collections.Generic.List<SyncLog>();
+            public bool DownloadEnabled { get; set; }
+            public int IntervalMinutes { get; set; }
+            public bool ServiceAlive { get; set; }
+            public bool ServiceStarting { get; set; }
+            public int DayDecisionsInserted { get; set; }
+            public int DayDetailsAdded { get; set; }
+            public int DayNewMatches { get; set; }
+            public int DayDownloads { get; set; }
+            public int DayFailures { get; set; }
+            public int PendingPersons { get; set; }
+            public int PendingCustomers { get; set; }
+            public bool ShowResolved { get; set; }
+            public string Error { get; set; }
+        }
+
+        /// Logs and statistics: decisions inserted every 15 minutes, matching state, failures that need a re-fetch.
+        [HttpGet]
+        public async Task<IActionResult> Logs(DateTime? day, bool showResolved = false, [FromServices] IConfiguration configuration = null)
+        {
+            var model = new LogsViewModel { Day = (day ?? DateTime.Now).Date, ShowResolved = showResolved };
+            model.IntervalMinutes = int.TryParse(configuration?["SKBApp:ParserTimedHostedServiceTimeIntervalMinutes"], out var m) && m > 0 ? m : 10;
+            model.DownloadEnabled = !string.Equals(configuration?["SKBApp:DownloadEnabled"], "false", StringComparison.OrdinalIgnoreCase);
+            var last = ParserTimedHostedService.LastCycleFinished ?? ParserTimedHostedService.LastCycleStarted;
+            model.ServiceAlive = last.HasValue && DateTimeOffset.UtcNow - last.Value < TimeSpan.FromMinutes(model.IntervalMinutes * 2 + 2);
+            var upFor = DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime;
+            model.ServiceStarting = !last.HasValue && upFor < TimeSpan.FromMinutes(model.IntervalMinutes * 2 + 2);
+
+            for (var t = model.Day; t < model.Day.AddDays(1); t = t.AddMinutes(15))
+                model.Buckets.Add(new LogsBucket { Start = t });
+            try
+            {
+                var from = new DateTimeOffset(model.Day);
+                var to = from.AddDays(1);
+                var dayLogs = await _appDb.SyncLogs.AsNoTracking()
+                    .Where(l => l.StartedAt >= from && l.StartedAt < to)
+                    .ToListAsync();
+                foreach (var l in dayLogs)
+                {
+                    var local = l.StartedAt.ToLocalTime().DateTime;
+                    var index = (int)((local - model.Day).TotalMinutes / 15);
+                    if (index < 0 || index >= model.Buckets.Count) continue;
+                    var b = model.Buckets[index];
+                    if (l.Kind == SyncLogKind.Download && l.Status != SyncLogStatus.Failed) b.Downloads++;
+                    if (l.Kind == SyncLogKind.Import)
+                    {
+                        b.DecisionsInserted += l.DecisionsInserted ?? 0;
+                        b.DetailsAdded += l.DetailsAdded ?? 0;
+                    }
+                    if (l.Kind == SyncLogKind.Match) b.NewMatches += l.NewMatches ?? 0;
+                    if (l.Status == SyncLogStatus.Failed && l.Kind != SyncLogKind.Refetch) b.Failures++; // a re-fetch summary repeats its windows' failures
+                }
+                model.DayDownloads = model.Buckets.Sum(b => b.Downloads);
+                model.DayDecisionsInserted = model.Buckets.Sum(b => b.DecisionsInserted);
+                model.DayDetailsAdded = model.Buckets.Sum(b => b.DetailsAdded);
+                model.DayNewMatches = model.Buckets.Sum(b => b.NewMatches);
+                model.DayFailures = model.Buckets.Sum(b => b.Failures);
+
+                var failures = _appDb.SyncLogs.AsNoTracking().Where(l => l.Status == SyncLogStatus.Failed);
+                if (!showResolved) failures = failures.Where(l => !l.Resolved);
+                model.Failures = await failures.OrderByDescending(l => l.Id).Take(200).ToListAsync();
+                model.Recent = await _appDb.SyncLogs.AsNoTracking().OrderByDescending(l => l.Id).Take(60).ToListAsync();
+                model.PendingPersons = await _dataDb.Person.CountAsync(p => !p.FuzzyMatched);
+                model.PendingCustomers = await _appDb.BankCustomers.CountAsync(c => !c.FuzzyMatched);
+            }
+            catch (Exception ex)
+            {
+                model.Error = ex.Message;
+                _logger.LogError(ex, "DecisionImport logs failed");
+            }
+            return View(model);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(MaxUploadBytes)]

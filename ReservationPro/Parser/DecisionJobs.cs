@@ -1,4 +1,5 @@
 using System;
+using ReservationPro.Models;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,8 @@ namespace ReservationPro.Parser
         ScanAll,
         /// Re-match all customers against all decisions (adds only missing matches)
         FullRematch,
+        /// Super admin: download a date range again from the national system, re-read it (adds only what is missing), re-match
+        RefetchRange,
     }
 
     public enum DecisionJobState { Queued, Running, Done, Failed }
@@ -32,6 +35,13 @@ namespace ReservationPro.Parser
         public string Title { get; set; }
         public string FilePath { get; set; }
         public bool Force { get; set; }
+        public DateTime? From { get; set; }
+        public DateTime? To { get; set; }
+        public int ChunkDays { get; set; } = 7;
+        /// re-fetch only: also re-match ALL customers against ALL decisions afterwards
+        public bool FullRematchAfter { get; set; }
+        /// re-fetch only: admin log lines (failures) that this re-fetch replaces
+        public List<long> ResolvesLogIds { get; set; } = new List<long>();
         public string RequestedBy { get; set; }
         public DecisionJobState State { get; set; } = DecisionJobState.Queued;
         public DateTimeOffset Created { get; } = DateTimeOffset.UtcNow;
@@ -154,6 +164,77 @@ namespace ReservationPro.Parser
                     {
                         job.Match = await CustomerMatchingService.RunAsync(_configuration, _logger, MatchScope.Incremental, true, ct);
                     }
+                    break;
+                }
+                case DecisionJobKind.RefetchRange:
+                {
+                    // the national system can time out on long periods: download in chunks
+                    var from = job.From.Value.Date;
+                    var to = job.To.Value.Date;
+                    var chunk = Math.Clamp(job.ChunkDays, 1, 31);
+                    var windows = new List<(DateTime from, DateTime to)>();
+                    for (var d = from; d <= to; d = d.AddDays(chunk))
+                    {
+                        var end = d.AddDays(chunk - 1);
+                        windows.Add((d, end > to ? to : end));
+                    }
+                    job.FilesTotal = windows.Count;
+                    var failures = 0;
+                    var newData = false;
+                    foreach (var w in windows)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var outcome = new DecisionDownloader.Outcome();
+                        var path = await DecisionDownloader.DownloadWindowAsync(_configuration, _logger, w.from, w.to.AddHours(23).AddMinutes(59).AddSeconds(59), automatic: false, user: job.RequestedBy, ct, outcome);
+                        if (path == null)
+                        {
+                            // no file: either the period is empty (logged as nothing-new) or the download failed (logged as failed)
+                            if (outcome.Failed) failures++;
+                        }
+                        else
+                        {
+                            var r = await importer.ImportFileAsync(path, "refetch:" + job.RequestedBy, force: true, ct);
+                            lock (job.Results) job.Results.Add(r);
+                            if (r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid) failures++;
+                            newData |= r.HasNewData;
+                        }
+                        job.FilesDone++;
+                    }
+                    if (newData)
+                    {
+                        job.Match = await CustomerMatchingService.RunAsync(_configuration, _logger, MatchScope.Incremental, true, ct);
+                    }
+                    if (job.FullRematchAfter)
+                    {
+                        job.Match = await CustomerMatchingService.RunAsync(_configuration, _logger, MatchScope.FullRescan, true, ct);
+                    }
+                    if (failures == 0)
+                    {
+                        if (job.ResolvesLogIds.Count > 0) SyncLogWriter.MarkResolved(_configuration, job.ResolvesLogIds, _logger);
+                        SyncLogWriter.ResolveFailuresWithin(_configuration, from, to, _logger);
+                    }
+                    job.Message = $"{windows.Count} فترة، قرارات جديدة: {job.Inserted}، تفاصيل مضافة: {job.AddedDetails}، موجودة سابقاً: {job.SkippedExisting}"
+                        + (failures > 0 ? $"، فشل {failures} فترة (انظر السجل)" : "")
+                        + (job.Match != null ? $"، مطابقات جديدة: {job.Match.NewMatches}" : "");
+                    SyncLogWriter.Write(_configuration, new SyncLog
+                    {
+                        StartedAt = job.Started ?? DateTimeOffset.UtcNow,
+                        FinishedAt = DateTimeOffset.UtcNow,
+                        Kind = SyncLogKind.Refetch,
+                        Source = "superadmin",
+                        UserName = job.RequestedBy,
+                        Status = failures > 0 ? SyncLogStatus.Failed : (job.Inserted + job.AddedDetails > 0 ? SyncLogStatus.Ok : SyncLogStatus.NothingNew),
+                        WindowFrom = from,
+                        WindowTo = to.AddHours(23).AddMinutes(59),
+                        DecisionsRead = (int)Math.Min(int.MaxValue, job.Parsed),
+                        DecisionsInserted = 0, // already counted by the import lines (keeps the 15-minute totals exact)
+                        DecisionsExisting = (int)Math.Min(int.MaxValue, job.SkippedExisting),
+                        Message = job.Message + $" (جديدة {job.Inserted}، مضافة {job.AddedDetails})",
+                        // the failed windows have their own lines in the log, which stay unresolved
+                        Error = failures > 0 ? $"فشل {failures} فترة" : null,
+                        Resolved = failures > 0,
+                    }, _logger);
+                    if (failures > 0) throw new InvalidOperationException(job.Message);
                     break;
                 }
                 case DecisionJobKind.FullRematch:

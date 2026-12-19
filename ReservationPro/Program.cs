@@ -34,6 +34,9 @@ namespace ReservationPro
                     services.AddHostedService<DecisionJobService>();
                     // fills normalized search columns for rows imported before Dec 2026
                     services.AddHostedService<ReservationPro.Search.SearchIndexBackfillService>();
+                    // Darsoft super admin: created from configuration, hidden from and protected against other admins
+                    services.AddHostedService<ReservationPro.Security.SuperAdminSeeder>();
+                    services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add(new ReservationPro.Security.SuperAdminProtectionFilter()));
                 });
     }
 }

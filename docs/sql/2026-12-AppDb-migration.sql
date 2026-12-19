@@ -104,6 +104,36 @@ BEGIN
     VALUES (N'20261217151308_Dec2026SearchImportMatching', N'10.0.16');
 END;
 
+IF NOT EXISTS (SELECT * FROM [__EFMigrationsHistory] WHERE [MigrationId] = N'20261219143009_Dec2026SyncLogs')
+BEGIN
+    IF OBJECT_ID(N'[dbo].[SyncLogs]') IS NULL EXEC(N'CREATE TABLE [SyncLogs] (
+        [Id] bigint NOT NULL IDENTITY,
+        [StartedAt] datetimeoffset NOT NULL,
+        [FinishedAt] datetimeoffset NULL,
+        [Kind] nvarchar(20) NULL,
+        [Source] nvarchar(30) NULL,
+        [Status] nvarchar(20) NULL,
+        [WindowFrom] datetime2 NULL,
+        [WindowTo] datetime2 NULL,
+        [FileName] nvarchar(300) NULL,
+        [Bytes] bigint NULL,
+        [DecisionsRead] int NULL,
+        [DecisionsInserted] int NULL,
+        [DetailsAdded] int NULL,
+        [DecisionsExisting] int NULL,
+        [NewMatches] int NULL,
+        [CustomersAdded] int NULL,
+        [CustomersUpdated] int NULL,
+        [Message] nvarchar(1000) NULL,
+        [Error] nvarchar(2000) NULL,
+        [UserName] nvarchar(100) NULL,
+        [Resolved] bit NOT NULL,
+        CONSTRAINT [PK_SyncLogs] PRIMARY KEY ([Id]))');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_SyncLogs_StartedAt') EXEC(N'CREATE INDEX [IX_SyncLogs_StartedAt] ON [SyncLogs] ([StartedAt])');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_SyncLogs_Status') EXEC(N'CREATE INDEX [IX_SyncLogs_Status] ON [SyncLogs] ([Status], [Resolved])');
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion]) VALUES (N'20261219143009_Dec2026SyncLogs', N'10.0.16');
+END;
+
 COMMIT;
 GO
 

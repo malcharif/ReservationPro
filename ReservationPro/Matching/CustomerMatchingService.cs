@@ -174,6 +174,19 @@ namespace ReservationPro.Matching
                 LastRunAt = DateTimeOffset.UtcNow;
                 MatchLock.Release();
             }
+            if (stats.Error != null || stats.NewCustomers > 0 || stats.PersonsChecked > 0 || stats.CompaniesChecked > 0 || scope == MatchScope.FullRescan)
+            {
+                Parser.SyncLogWriter.Write(configuration, new SyncLog
+                {
+                    StartedAt = DateTimeOffset.UtcNow - stats.Duration,
+                    Kind = SyncLogKind.Match,
+                    Source = scope == MatchScope.FullRescan ? "full" : (triggeredByDecisions ? "decisions" : "customers"),
+                    Status = stats.Error != null ? SyncLogStatus.Failed : (stats.NewMatches > 0 ? SyncLogStatus.Ok : SyncLogStatus.NothingNew),
+                    NewMatches = (int)Math.Min(int.MaxValue, stats.NewMatches),
+                    Message = $"عملاء: {stats.CustomersIndexed} (جدد {stats.NewCustomers})، أشخاص: {stats.PersonsChecked}، شركات: {stats.CompaniesChecked}، مدة: {stats.Duration.TotalSeconds:0} ث",
+                    Error = stats.Error,
+                }, logger);
+            }
             return stats;
         }
 

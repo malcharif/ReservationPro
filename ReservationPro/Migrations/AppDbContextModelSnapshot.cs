@@ -746,6 +746,92 @@ namespace ReservationPro.Migrations
                     b.ToTable("SequesterFileLogs");
                 });
 
+            modelBuilder.Entity("ReservationPro.Models.SyncLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("Bytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("CustomersAdded")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CustomersUpdated")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DecisionsExisting")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DecisionsInserted")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DecisionsRead")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DetailsAdded")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("NewMatches")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Resolved")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("WindowFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("WindowTo")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("IX_SyncLogs_StartedAt");
+
+                    b.HasIndex("Status", "Resolved")
+                        .HasDatabaseName("IX_SyncLogs_Status");
+
+                    b.ToTable("SyncLogs");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("ReservationPro.Models.ApplicationRole", null)

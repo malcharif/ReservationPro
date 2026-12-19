@@ -95,14 +95,57 @@ namespace ReservationPro.Parser
         public async Task<ImportResult> ImportFileAsync(string path, string source, bool force, CancellationToken ct)
         {
             await ImportLock.WaitAsync(ct);
+            ImportResult result;
+            var started = DateTimeOffset.UtcNow;
             try
             {
-                return await ImportFileLockedAsync(path, source, force, ct);
+                result = await ImportFileLockedAsync(path, source, force, ct);
             }
             finally
             {
                 ImportLock.Release();
             }
+            WriteLog(result, source, started);
+            return result;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex WindowInName =
+            new System.Text.RegularExpressions.Regex(@"(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})_decisions", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// Admin log line for an import (files already imported or given up are not logged again on every scan).
+        private void WriteLog(ImportResult result, string source, DateTimeOffset started)
+        {
+            if (result.Status == ImportStatus.GaveUp) return;
+            if (result.Status == ImportStatus.AlreadyImported && !(source ?? "").StartsWith("upload:")) return;
+            var entry = new SyncLog
+            {
+                StartedAt = started,
+                Kind = SyncLogKind.Import,
+                Source = source != null && source.StartsWith("upload:") ? "upload" : source,
+                UserName = source != null && source.StartsWith("upload:") ? source.Substring(7) : null,
+                FileName = result.FileName,
+                DecisionsRead = (int)Math.Min(int.MaxValue, result.Parsed),
+                DecisionsInserted = (int)Math.Min(int.MaxValue, result.Inserted),
+                DetailsAdded = (int)Math.Min(int.MaxValue, result.AddedDetails),
+                DecisionsExisting = (int)Math.Min(int.MaxValue, result.SkippedExisting),
+                Status = result.Status switch
+                {
+                    ImportStatus.Imported => result.HasNewData ? SyncLogStatus.Ok : SyncLogStatus.NothingNew,
+                    ImportStatus.Empty => SyncLogStatus.NothingNew,
+                    ImportStatus.AlreadyImported => SyncLogStatus.Skipped,
+                    _ => SyncLogStatus.Failed,
+                },
+                Message = result.StatusArabic + (result.WithoutId > 0 ? $" ({result.WithoutId} قرار بدون رقم تعريف)" : ""),
+                Error = result.Error,
+            };
+            var m = WindowInName.Match(result.FileName ?? "");
+            if (m.Success && DateTime.TryParse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var from)
+                && DateTime.TryParse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var to))
+            {
+                entry.WindowFrom = from;
+                entry.WindowTo = to;
+            }
+            SyncLogWriter.Write(_configuration, entry, _logger);
         }
 
         private async Task<ImportResult> ImportFileLockedAsync(string path, string source, bool force, CancellationToken ct)

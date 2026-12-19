@@ -80,7 +80,29 @@ namespace ReservationPro.Controllers
             }
             // Parser
             var parser = new SKBCustomerParser(_logger, appDb, dataDb, _configuration);
-            parser.Parse(customersCSVFiles);
+            var started = DateTimeOffset.UtcNow;
+            var fileNames = string.Join(", ", customersCSVFiles.Select(f => f.FileName));
+            try
+            {
+                parser.Parse(customersCSVFiles);
+            }
+            catch (Exception ex)
+            {
+                ReservationPro.Parser.SyncLogWriter.Write(_configuration, new SyncLog
+                {
+                    StartedAt = started, FinishedAt = DateTimeOffset.UtcNow, Kind = SyncLogKind.Customers, Source = "upload",
+                    Status = SyncLogStatus.Failed, FileName = fileNames, UserName = User?.Identity?.Name, Error = ex.Message,
+                }, _logger);
+                throw;
+            }
+            ReservationPro.Parser.SyncLogWriter.Write(_configuration, new SyncLog
+            {
+                StartedAt = started, FinishedAt = DateTimeOffset.UtcNow, Kind = SyncLogKind.Customers, Source = "upload",
+                Status = parser.LastAddedCount + parser.LastUpdatedCount > 0 ? SyncLogStatus.Ok : SyncLogStatus.NothingNew,
+                FileName = fileNames, UserName = User?.Identity?.Name,
+                CustomersAdded = parser.LastAddedCount, CustomersUpdated = parser.LastUpdatedCount,
+                Message = parser.LastRematchCount > 0 ? $"{parser.LastRematchCount} عميل تغيّر اسمه أو أرقامه (إعادة مطابقة)" : null,
+            }, _logger);
             TempData["CustomersUploadResult"] = $"تمت إضافة {parser.LastAddedCount} عميل جديد، وتحديث بيانات {parser.LastUpdatedCount} عميل موجود"
                 + (parser.LastRematchCount > 0 ? $" (منهم {parser.LastRematchCount} تغيّر اسمه أو أرقامه وستُعاد مطابقته تلقائياً)" : "")
                 + ((parser.LastAddedCount + parser.LastRematchCount) > 0 ? ". المطابقة بدأت تلقائياً." : ".");

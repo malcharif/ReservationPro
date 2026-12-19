@@ -1,4 +1,5 @@
 using System;
+using ReservationPro.Models;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -52,20 +53,71 @@ namespace ReservationPro.Parser
 
         public static string RejectedDirectory => Path.Combine(SKBConfiguration.ContentRootPath, "SKB_IO", "input", "rejected");
 
+        /// Automatic download (every cycle): from the last download date (minus the overlap days) to tomorrow.
         /// Returns the path of a NEW file to import, or null.
         public static async Task<string> DownloadAsync(IConfiguration configuration, ILogger logger, CancellationToken ct)
         {
-            Status.LastAttempt = DateTimeOffset.UtcNow;
-            const string parameterDateFormat = "dd/MM/yyyy";
             var overlapDays = int.TryParse(configuration["SKBApp:DownloadOverlapDays"], out var o) && o >= 1 ? o : 3;
-            var timeoutMinutes = int.TryParse(configuration["SKBApp:DownloadTimeoutMinutes"], out var t) && t > 0 ? t : 15;
-
             var last = SKBAppConfiguration.GetLastInputFileDownloadDateUTC(configuration) ?? DateTimeOffset.UtcNow;
             var fromDate = last.AddDays(-overlapDays).ToLocalTime().Date;
             var toDate = DateTimeOffset.Now.AddDays(1).Date.AddHours(23).AddMinutes(59).AddSeconds(59);
+            return await DownloadWindowAsync(configuration, logger, fromDate, toDate, automatic: true, user: null, ct);
+        }
+
+        /// Downloads one date window. automatic = the scheduled download (updates the status and the last download date,
+        /// skips content identical to the last download). Otherwise (super admin re-fetch) nothing of that is touched
+        /// and the file is always returned so it can be re-read.
+        public sealed class Outcome
+        {
+            /// the download failed (vs. no file because the period has no decisions)
+            public bool Failed { get; set; }
+            public string Error { get; set; }
+        }
+
+        public static async Task<string> DownloadWindowAsync(IConfiguration configuration, ILogger logger, DateTime fromDate, DateTime toDate, bool automatic, string user, CancellationToken ct, Outcome outcome = null)
+        {
+            var started = DateTimeOffset.UtcNow;
+            if (automatic) Status.LastAttempt = started;
+            const string parameterDateFormat = "dd/MM/yyyy";
+            var timeoutMinutes = int.TryParse(configuration["SKBApp:DownloadTimeoutMinutes"], out var t) && t > 0 ? t : 15;
             var fromParam = fromDate.ToString(parameterDateFormat, CultureInfo.InvariantCulture);
             var toParam = toDate.ToString(parameterDateFormat, CultureInfo.InvariantCulture);
-            Status.LastWindow = fromParam + " → " + toParam;
+            if (automatic) Status.LastWindow = fromParam + " → " + toParam;
+            var log = new SyncLog
+            {
+                StartedAt = started, Kind = SyncLogKind.Download, Source = automatic ? "auto" : "refetch", UserName = user,
+                WindowFrom = fromDate.Date, WindowTo = toDate.Date,
+            };
+            void Fail(string error, ILogger lg)
+            {
+                if (automatic)
+                {
+                    Status.LastError = error;
+                    Status.LastResult = "فشل التحميل";
+                    Status.ConsecutiveFailures++;
+                }
+                lg.LogError("[Download] {Window} failed: {Error}", fromParam + " → " + toParam, error);
+                log.Status = SyncLogStatus.Failed;
+                log.Error = error;
+                if (outcome != null) { outcome.Failed = true; outcome.Error = error; }
+                SyncLogWriter.Write(configuration, log, lg);
+            }
+            void Succeed(string result, DateTimeOffset advanceTo, string status, string file)
+            {
+                if (automatic)
+                {
+                    Status.LastSuccess = DateTimeOffset.UtcNow;
+                    Status.LastResult = result;
+                    Status.LastError = null;
+                    Status.ConsecutiveFailures = 0;
+                    SKBAppConfiguration.SetLastInputFileDownloadDateUTC(advanceTo);
+                }
+                log.Status = status;
+                log.Message = result;
+                log.FileName = file;
+                SyncLogWriter.Write(configuration, log, logger);
+                if (automatic) SyncLogWriter.ResolveAutomaticDownloadFailures(configuration, logger);
+            }
 
             var baseUri = configuration["SKBApp:InputFileDownloadURL"];
             if (string.IsNullOrWhiteSpace(baseUri))
@@ -136,13 +188,15 @@ namespace ReservationPro.Parser
             }
 
             var size = new FileInfo(tempPath).Length;
-            Status.LastBytes = size;
+            if (automatic) Status.LastBytes = size;
+            log.Bytes = size;
             var kind = DecisionFileReader.Inspect(tempPath, out var preview);
             if (kind == DecisionFileContent.Invalid)
             {
                 Directory.CreateDirectory(RejectedDirectory);
                 var rejected = Path.Combine(RejectedDirectory, Path.GetFileName(tempPath));
                 File.Move(tempPath, rejected, true);
+                log.FileName = Path.GetFileName(rejected);
                 Fail("رد غير صالح من المنظومة (تم حفظه في rejected): " + preview, logger);
                 return null;
             }
@@ -152,15 +206,15 @@ namespace ReservationPro.Parser
             if (kind == DecisionFileContent.Empty)
             {
                 TryDelete(tempPath);
-                Succeed("لا توجد قرارات جديدة في الفترة", advanceTo);
+                Succeed("لا توجد قرارات جديدة في الفترة", advanceTo, SyncLogStatus.NothingNew, null);
                 return null;
             }
 
             var hash = ParserTimedHostedServiceHelper.CalculateFileHash(tempPath);
-            if (IsKnownContent(configuration, hash, logger))
+            if (automatic && IsKnownContent(configuration, hash, logger))
             {
                 TryDelete(tempPath);
-                Succeed("نفس محتوى آخر تحميل (لا جديد)", advanceTo);
+                Succeed("نفس محتوى آخر تحميل (لا جديد)", advanceTo, SyncLogStatus.NothingNew, null);
                 return null;
             }
 
@@ -183,7 +237,7 @@ namespace ReservationPro.Parser
             if (!fileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) fileName += ".txt";
             var destination = Path.Combine(SKBConfiguration.PartialJSONInputFilesDirectory, DateTime.Now.Ticks + "_" + fileName);
             File.Move(tempPath, destination, true);
-            Succeed("تم تحميل ملف جديد " + Path.GetFileName(destination), advanceTo);
+            Succeed("تم تحميل ملف " + Path.GetFileName(destination), advanceTo, SyncLogStatus.Ok, Path.GetFileName(destination));
             return destination;
         }
 
@@ -207,23 +261,6 @@ namespace ReservationPro.Parser
                 logger.LogWarning("[Download] could not compare with previous downloads: {Error}", ex.Message);
                 return false;
             }
-        }
-
-        private static void Succeed(string result, DateTimeOffset advanceTo)
-        {
-            Status.LastSuccess = DateTimeOffset.UtcNow;
-            Status.LastResult = result;
-            Status.LastError = null;
-            Status.ConsecutiveFailures = 0;
-            SKBAppConfiguration.SetLastInputFileDownloadDateUTC(advanceTo);
-        }
-
-        private static void Fail(string error, ILogger logger)
-        {
-            Status.LastError = error;
-            Status.LastResult = "فشل التحميل";
-            Status.ConsecutiveFailures++;
-            logger.LogError("[Download] failed ({Count} in a row): {Error}", Status.ConsecutiveFailures, error);
         }
 
         private static string SafeFileName(string name)

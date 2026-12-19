@@ -17,6 +17,11 @@
 
 <div dir="rtl" style="margin-top:20px">
     <a href='@Url.Action("GeneralPage", "Home")'><b><u>عودة الى القائمة الرئيسية</u></b></a>
+    <span> | </span><a id="lnkLogs" href='@Url.Action("Logs", "DecisionImport")'><b><u>سجل العمليات والإحصائيات</u></b></a>
+    @if (User.IsInRole(ReservationPro.Security.SuperAdmin.Role))
+    {
+        <span> | </span><a href='@Url.Action("Index", "SuperAdmin")'><b><u>لوحة دارسوفت</u></b></a>
+    }
 
     @if (TempData["Message"] != null)
     {
