@@ -1,4 +1,4 @@
-﻿@model ReservationPro.ViewModels.RegisterViewModel
+@model ReservationPro.ViewModels.RegisterViewModel
 @{
     ViewData["Title"] = "User Registration";
 }
@@ -10,6 +10,7 @@
                 }
             </style>
             <form id="registerForm" method="post" action='@Url.Action("Register","Account")'>
+                @Html.AntiForgeryToken()
                 <div class="panel panel-primary" id="CompanyPanel">
                     <div class="panel-heading">
                         <b style="font-size:large">

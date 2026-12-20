@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using ReservationPro.Models;
 using ReservationPro.ViewModels;
 
@@ -32,6 +33,7 @@ namespace ReservationPro.Controllers
 
         [Authorize]
         [HttpPost]
+        [IgnoreAntiforgeryToken] // logout-CSRF is harmless; the layout's logout form carries no token
         public async Task<IActionResult> Logout()
         {
             await signInManager.SignOutAsync();
@@ -61,7 +63,9 @@ namespace ReservationPro.Controllers
                 return View(model);
             }
 
-            var user = db.Users.SingleOrDefault(x => x.Id == model.UserId);
+            // SECURITY: always change the password of the signed-in user. The hidden
+            // UserId field from the form is ignored (it allowed targeting other users).
+            var user = await userManager.GetUserAsync(User);
             if (user == null)
             {
                 ModelState.AddModelError("", "لم يتم العثور على المستخدم");
@@ -72,12 +76,19 @@ namespace ReservationPro.Controllers
                 ModelState.AddModelError("", "كلمة المرور خاطئة");
                 return View(model);
             }
-            var NewHashedPass = userManager.PasswordHasher.HashPassword(user, model.NewPassword);
-            user.PasswordHash = NewHashedPass;
-            var res = await userManager.UpdateAsync(user);
+            // ChangePasswordAsync enforces the password policy and rotates the
+            // security stamp, which ends the user's other sessions. The previous
+            // code wrote PasswordHash directly and skipped both.
+            var changeResult = await userManager.ChangePasswordAsync(user, model.OldPassword, model.NewPassword);
+            if (!changeResult.Succeeded)
+            {
+                foreach (var error in changeResult.Errors)
+                {
+                    ModelState.AddModelError("", error.Description);
+                }
+                return View(model);
+            }
 
-            await db.SaveChangesAsync();
-            //return RedirectToAction("Logout", "Account");
             await signInManager.SignOutAsync();
             return RedirectToAction("Login", "Account");
 
@@ -90,7 +101,7 @@ namespace ReservationPro.Controllers
             var username = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier).Value;
 
 
-            return RedirectToAction("Detail", "Users", new { Id = username });
+            return RedirectToAction("EditUser", "Administration", new { id = username });
 
         }
 
@@ -107,6 +118,10 @@ namespace ReservationPro.Controllers
         [HttpPost]
         public async Task<IActionResult> Register(RegisterViewModel model)
         {
+            if (String.IsNullOrWhiteSpace(model.RoleName) || await db.Roles.AnyAsync(r => r.Name == model.RoleName) == false)
+            {
+                ModelState.AddModelError(nameof(model.RoleName), "يرجى اختيار صلاحية صحيحة");
+            }
             if (ModelState.IsValid)
             {
                 // Copy data from RegisterViewModel to 
@@ -127,7 +142,16 @@ namespace ReservationPro.Controllers
                 if (result.Succeeded)
                 {
                     // NOTE: Role Normalized Name must be uppercased -- this is done by default
-                    await userManager.AddToRoleAsync(user, model.RoleName);
+                    var roleResult = await userManager.AddToRoleAsync(user, model.RoleName);
+                    if (!roleResult.Succeeded)
+                    {
+                        foreach (var error in roleResult.Errors)
+                        {
+                            ModelState.AddModelError(string.Empty, error.Description);
+                        }
+                        PopulateRegisterLists();
+                        return View(model);
+                    }
                     //await userManager.AddToRolesAsync(user, appRoles.AsEnumerable<ApplicationRole>());
                     //await userManager.AddToRoleAsync(user,model.Name);
 
@@ -146,7 +170,15 @@ namespace ReservationPro.Controllers
                     ModelState.AddModelError(string.Empty, error.Description);
                 }
             }
+            // the dropdowns were missing on re-render, which crashed the page
+            PopulateRegisterLists();
             return View(model);
+        }
+
+        private void PopulateRegisterLists()
+        {
+            ViewData["BranchID"] = new SelectList(db.BranchesTbls, "BranchID", "BranchName");
+            ViewData["RoleName"] = new SelectList(db.Roles, "Name", "Name");
         }
 
         [HttpGet]
@@ -167,23 +199,24 @@ namespace ReservationPro.Controllers
                 return View(model);
             }
 
-            var result = await signInManager.PasswordSignInAsync(model.UserName, model.Password, false, lockoutOnFailure: true);
-
-
-            if (!result.Succeeded)
+            // account disabled by an administrator: refuse before any cookie is issued
+            var user = await userManager.FindByNameAsync(model.UserName);
+            if (user != null && user.IsAccountlock)
             {
-                ModelState.AddModelError("", ".اسم المستخدم أو/و كلمة المرور خاطئين");
+                ModelState.AddModelError("", ".الحساب مقفول. يرجى التواصل مع مدير النظام");
                 return View(model);
             }
 
-            // account is locked
-            var user = db.Users.Where(x => x.UserName == model.UserName).SingleOrDefault();
-            if (user == null || user.IsAccountlock)
-            {
-                // SECURITY: PasswordSignInAsync already issued the auth cookie, revoke it
-                await signInManager.SignOutAsync();
+            var result = await signInManager.PasswordSignInAsync(model.UserName, model.Password, false, lockoutOnFailure: true);
 
-                ModelState.AddModelError("", ".الحساب مقفول. يرجى التواصل مع مدير النظام");
+            if (result.IsLockedOut)
+            {
+                ModelState.AddModelError("", ".تم إيقاف الحساب مؤقتاً بسبب محاولات دخول خاطئة متكررة. حاول بعد 15 دقيقة");
+                return View(model);
+            }
+            if (!result.Succeeded)
+            {
+                ModelState.AddModelError("", ".اسم المستخدم أو/و كلمة المرور خاطئين");
                 return View(model);
             }
 

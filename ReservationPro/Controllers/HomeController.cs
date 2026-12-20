@@ -705,6 +705,7 @@ namespace ReservationPro.Controllers
 
         /// Mark Decision As Executed By Bank Employee (seen, executed, dealt with, etc...)
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public EmptyResult MarkDecisionAsExecuted(string decisionOriginalId, bool isDecisionExecuted)
         {
             var isExecuted = true; //isDecisionExecuted;

@@ -1,8 +1,26 @@
-﻿
-<div class="text-center" style="color:white">
-    <h1 class="text-danger">Access Denied</h1>
-    <h6 class="text-danger">You do not have persmission to view this resource</h6>
-
+﻿@{
+    ViewData["Title"] = "غير مسموح";
+}
+<div class="ds-error ds-error-warning" dir="rtl" role="alert" style="margin-top:30px">
+    <div class="ds-error-head">
+        <div class="ds-error-icon"><i class="fa fa-lock" aria-hidden="true"></i></div>
+        <div class="ds-error-headtext">
+            <div class="ds-error-code">رمز الخطأ <span dir="ltr">403</span></div>
+            <h1>لا تملك صلاحية الوصول إلى هذه الصفحة</h1>
+            <p class="ds-error-summary">صلاحية حسابك الحالية لا تسمح بعرض هذا المحتوى.</p>
+        </div>
+    </div>
+    <div class="ds-error-body">
+        <section>
+            <h2><i class="fa fa-check-circle" aria-hidden="true"></i> ماذا تفعل الآن؟</h2>
+            <ol>
+                <li>تأكد أنك دخلت بالحساب الصحيح.</li>
+                <li>إذا كنت تحتاج هذه الصفحة في عملك، اطلب الصلاحية من مدير النظام.</li>
+            </ol>
+        </section>
+    </div>
+    <div class="ds-error-actions">
+        <a class="btn btn-primary" href="@Url.Action("Index", "Home")"><i class="fa fa-home"></i> الصفحة الرئيسية</a>
+        <button type="button" class="btn btn-default" onclick="history.back()"><i class="fa fa-arrow-right"></i> الرجوع للصفحة السابقة</button>
+    </div>
 </div>
-
-

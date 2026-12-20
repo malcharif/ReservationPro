@@ -14,42 +14,44 @@
         Task<ApplicationUser> GetCurrentUserAsync() => UserManager.GetUserAsync(User);
 
         user = await GetCurrentUserAsync();
-        role = (await UserManager.GetRolesAsync(user))?.FirstOrDefault();
+        role = user == null ? null : (await UserManager.GetRolesAsync(user))?.FirstOrDefault();
         isUserSignedIn = user != null && user != default(ApplicationUser);
     }
+
+    var fullName = user == null ? "" : string.Join(" ", new[] { user.FirstName, user.MiddleName, user.LastName }.Where(n => !string.IsNullOrWhiteSpace(n)));
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    Func<string, string, string> activeIf = (c, a) =>
+        string.Equals(c, currentController, StringComparison.OrdinalIgnoreCase) && string.Equals(a, currentAction, StringComparison.OrdinalIgnoreCase) ? "active" : null;
 }
 
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 
 <head>
 
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="">
-    <meta name="author" content="">
+    <meta name="description" content="نظام الاستعلام عن قرارات الحجوزات الاحتياطية">
+    <meta name="author" content="Darsoft">
 
-    <title> CMS - @ViewData["Title"]</title>
+    <title>CustomerChecker® - @ViewData["Title"]</title>
+    <link rel="icon" type="image/png" href="~/Content/darsoft/darsoft-mark.png" asp-append-version="true" />
+    <link rel="preload" href="~/fonts/tajawal/tajawal-arabic-500-normal.woff2" as="font" type="font/woff2" crossorigin />
 
-    <link href="~/Scripts/bootstrap/css/bootstrap.css" rel="stylesheet" />
-
-    <link href="~/Scripts/metisMenu/metisMenu.min.css" rel="stylesheet" />
-
+    <link href="~/Scripts/bootstrap/css/bootstrap.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/Scripts/metisMenu/metisMenu.min.css" rel="stylesheet" asp-append-version="true" />
     <!-- jQuery UI -->
-    <link href="~/Scripts/jquery-ui/jquery-ui.min.css" rel="stylesheet" />
-
+    <link href="~/Scripts/jquery-ui/jquery-ui.min.css" rel="stylesheet" asp-append-version="true" />
     <!-- DataTables CSS -->
-    <link href="~/Scripts/datatables-plugins/dataTables.bootstrap.css" rel="stylesheet">
-
+    <link href="~/Scripts/datatables-plugins/dataTables.bootstrap.css" rel="stylesheet" asp-append-version="true">
     <!-- DataTables Responsive CSS -->
-    <link href="~/Scripts/datatables-responsive/dataTables.responsive.css" rel="stylesheet">
-
-    <link href="~/Content/sb-admin-2.min.css" rel="stylesheet" />
-    <link href="~/Scripts/morrisjs/morris.css" rel="stylesheet" />
-    <link href="~/Scripts/font-awesome/css/font-awesome.css" rel="stylesheet" />
-    <link href="~/Content/select2.min.css" rel="stylesheet" />
+    <link href="~/Scripts/datatables-responsive/dataTables.responsive.css" rel="stylesheet" asp-append-version="true">
+    <link href="~/Content/sb-admin-2.min.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/Scripts/morrisjs/morris.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/Scripts/font-awesome/css/font-awesome.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/Content/select2.min.css" rel="stylesheet" asp-append-version="true" />
     <style>
         body.rtl #page-wrapper {
             margin: 0 250px 0 0;
@@ -62,8 +64,6 @@
         }
 
         body.rtl .navbar-top-links .dropdown-user {
-            /*left: 0;
-            right: auto;*/
             text-align: right;
             direction: rtl;
         }
@@ -100,16 +100,9 @@
         #DataTable th, #DataTable tr {
             text-align: center;
         }
-
-        #userInfo .panel-body p {
-            font-size: 12px;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            overflow: hidden;
-            text-align: left;
-            direction: ltr;
-        }
     </style>
+    <!-- Darsoft identity (loaded last: it only restyles, it does not change behaviour) -->
+    <link href="~/Content/darsoft.css" rel="stylesheet" asp-append-version="true" />
     @RenderSection("Styles", false)
 </head>
 
@@ -130,8 +123,8 @@
                         <p class="text-danger">هل انت متأكد من حذف هذا العنصر؟</p>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-default btn-round waves-effect " data-dismiss="modal">اغلاق</button>
-                        <button type="submit" class="btn btn-danger waves-effect">حذف</button>
+                        <button type="button" class="btn btn-default" data-dismiss="modal">اغلاق</button>
+                        <button type="submit" class="btn btn-danger">حذف</button>
                     </div>
                 </form>
 
@@ -142,7 +135,7 @@
     <div id="wrapper">
 
         <!-- Navigation -->
-        <nav class="navbar navbar-default navbar-static-top" role="navigation" style="margin-bottom: 0;background-color:#f8f8f8">
+        <nav class="navbar navbar-default navbar-static-top" role="navigation">
             <div class="navbar-header navbar-left">
                 <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
                     <span class="sr-only">Toggle navigation</span>
@@ -150,93 +143,84 @@
                     <span class="icon-bar"></span>
                     <span class="icon-bar"></span>
                 </button>
-                @*<img src="~/Content/Untitled.png" width="40%" height="2%" />*@
-
-                <a class="navbar-brand" href='@Url.Action("Index","Home")' style=" font-size:larger">CustomerChecker®</a>
-            </div>
-            <form id="logoutForm" method="post" action='@Url.Action("Logout","Account")'><div></div></form>
-            <!-- /.navbar-header -->
-            <!--<form id="logoutForm" method="post" action='@Url.Action("Logout","Account")'>
-
-            <ul class="nav navbar-top-links navbar-right">
-                <li class="dropdown">
-                    <a class="dropdown-toggle" data-toggle="dropdown" href="#">
-                        <i class="fa fa-user fa-fw"></i> <i class="fa fa-caret-down"></i>
+                <div class="navbar-brand">
+                    <a class="brand-mark-link" href="https://www.darsoft.net" target="_blank" rel="noopener noreferrer" title="Darsoft - darsoft.net">
+                        <img class="brand-mark" src="~/Content/darsoft/darsoft-mark-white.png" alt="Darsoft" />
                     </a>
-                    <ul class="dropdown-menu dropdown-user">-->
-            @*<li>
-                    <a href='@Url.Action("UserProfile","Account")'><i class="fa fa-user fa-fw"></i> الصفحة الشخصية</a>
-                </li>*@
-            <!--<li>
-                                <a href='@Url.Action("ChangePassword","Account")'><i class="fa fa-key fa-fw"></i> تغيير كلمة المرور</a>
-                            </li>
-                            <li class="divider"></li>
-                            <li>
-                                <a onclick="event.preventDefault(); document.getElementById('logoutForm').submit();" href="#"><i class="fa fa-sign-out fa-fw"></i> تسجيل خروج</a>
-                            </li>
-                        </ul>
-
-                    </li>
-                </ul>
-            </form>-->
+                    <span class="brand-product">
+                        <a class="brand-home" href='@Url.Action("Index", "Home")'>CustomerChecker®</a>
+                        <small><a class="brand-vendor" href="https://www.darsoft.net" target="_blank" rel="noopener noreferrer">by Darsoft</a></small>
+                    </span>
+                </div>
+            </div>
+            <!-- /.navbar-header -->
+            <form id="logoutForm" method="post" action='@Url.Action("Logout","Account")'>
+                @if (isUserSignedIn)
+                {
+                    <ul class="nav navbar-top-links navbar-right">
+                        <li class="dropdown">
+                            <a class="dropdown-toggle" data-toggle="dropdown" href="#">
+                                <i class="fa fa-user fa-fw"></i> <span class="hidden-xs">@(string.IsNullOrWhiteSpace(fullName) ? User.Identity?.Name : fullName)</span> <i class="fa fa-caret-down"></i>
+                            </a>
+                            <ul class="dropdown-menu dropdown-user">
+                                <li>
+                                    <a href='@Url.Action("ChangePassword","Account")'><i class="fa fa-key fa-fw"></i> تغيير كلمة المرور</a>
+                                </li>
+                                <li class="divider"></li>
+                                <li>
+                                    <a onclick="event.preventDefault(); document.getElementById('logoutForm').submit();" href="#"><i class="fa fa-sign-out fa-fw"></i> تسجيل خروج</a>
+                                </li>
+                            </ul>
+                        </li>
+                    </ul>
+                }
+            </form>
 
             <div class="navbar-default sidebar" role="navigation">
                 <div class="sidebar-nav navbar-collapse">
-                    <ul class="nav" id="side-menu" style="border:none">
+                    <ul class="nav" id="side-menu">
                         @if (isUserSignedIn)
                         {
-                            <li style="margin-bottom:25px;border:none;" id="userInfo">
-                                <div class="panel panel-primary">
-                                    <div class="panel-heading">
-                                        معلومات المستخدم
-                                    </div>
-                                    <div class="panel-body">
-                                        <div class="row">
-                                            <label class="col-md-5">اسم المستخدم</label>
-                                            <p class="col-md-7"><b>@(User.Identity?.Name ?? "لا يوجد")</b> </p>
-                                        </div>
-                                        <div class="row">
-                                            <label class="col-md-5">الاسم الأول</label>
-                                            <p class="col-md-7"><b>@(user?.FirstName ?? "لايوجد")</b> </p>
-                                        </div>
-                                        <div class="row">
-                                            <label class="col-md-5">الاسم الأوسط</label>
-                                            <p class="col-md-7"><b>@(user?.MiddleName ?? "لايوجد")</b> </p>
-                                        </div>
-                                        <div class="row">
-                                            <label class="col-md-5">الاسم الأخير</label>
-                                            <p class="col-md-7"><b>@(user?.LastName ?? "لايوجد")</b> </p>
-                                        </div>
-                                        <div class="row">
-                                            <label class="col-md-5">الفرع</label>
-                                            <p class="col-md-7"><b>@(user.BranchesTbl?.BranchName ?? "لا يوجد")</b> </p>
-                                        </div>
-                                        <div class="row">
-                                            <label class="col-md-5">الصلاحية</label>
-                                            <p class="col-md-7"><b>@(role ?? "لا يوجد")</b> </p>
+                            <li id="userInfo">
+                                <div class="user-card">
+                                    <div class="user-head">
+                                        <div class="user-avatar"><i class="fa fa-user"></i></div>
+                                        <div class="user-meta">
+                                            <div class="user-name" title="@fullName">@(string.IsNullOrWhiteSpace(fullName) ? "لا يوجد" : fullName)</div>
+                                            <div class="user-username">@(User.Identity?.Name ?? "لا يوجد")</div>
                                         </div>
                                     </div>
+                                    <dl class="user-details">
+                                        <div class="row-item">
+                                            <dt>الفرع</dt>
+                                            <dd>@(user?.BranchesTbl?.BranchName ?? "لا يوجد")</dd>
+                                        </div>
+                                        <div class="row-item">
+                                            <dt>الصلاحية</dt>
+                                            <dd>@(role ?? "لا يوجد")</dd>
+                                        </div>
+                                    </dl>
                                 </div>
                             </li>
                         }
 
-                        <li>
-                            <a href='@Url.Action("Index", "Home")'><b>الصفحة الرئيسية</b></a>
+                        <li class="@activeIf("Home", "Index")">
+                            <a href='@Url.Action("Index", "Home")'><i class="fa fa-home fa-fw"></i> الصفحة الرئيسية</a>
                         </li>
                         <li>
-                            <a href="#"><i class="fa fa-users fa-fw"></i> بحث<span class="fa arrow"></span></a>
+                            <a href="#"><i class="fa fa-search fa-fw"></i> بحث<span class="fa arrow"></span></a>
                             <ul class="nav nav-second-level">
                                 <li>
-                                    <a href='@Url.Action("SearchDecision", "Home")'><b>بحث عن قرار حجز</b></a>
+                                    <a class="@activeIf("Home", "SearchDecision")" href='@Url.Action("SearchDecision", "Home")'>بحث عن قرار حجز</a>
                                 </li>
                                 <li>
-                                    <a href='@Url.Action("SearchPerson", "Home")'><b>بحث عن شخصية طبيعية</b></a>
+                                    <a class="@activeIf("Home", "SearchPerson")" href='@Url.Action("SearchPerson", "Home")'>بحث عن شخصية طبيعية</a>
                                 </li>
                                 <li>
-                                    <a href='@Url.Action("SearchLegalPerson", "Home")'><b>بحث عن شخصية اعتبارية</b></a>
+                                    <a class="@activeIf("Home", "SearchLegalPerson")" href='@Url.Action("SearchLegalPerson", "Home")'>بحث عن شخصية اعتبارية</a>
                                 </li>
                                 <li>
-                                    <a href='@Url.Action("SearchMoney", "Home")'><b>بحث عن مال محدد </b></a>
+                                    <a class="@activeIf("Home", "SearchMoney")" href='@Url.Action("SearchMoney", "Home")'>بحث عن مال محدد</a>
                                 </li>
                             </ul>
                             <!-- /.nav-second-level -->
@@ -246,13 +230,13 @@
                             if (User.IsInRole("admin") || User.IsInRole("customer_manager"))
                             {
                                 <li>
-                                    <a href="#"><i class="fa fa-users fa-fw"></i>العملاء<span class="fa arrow"></span></a>
+                                    <a href="#"><i class="fa fa-briefcase fa-fw"></i> العملاء<span class="fa arrow"></span></a>
                                     <ul class="nav nav-second-level">
                                         <li>
-                                            <a href='@Url.Action("AddNewCustomers", "Customer")'><b>إدخال بيانات العملاء</b></a>
+                                            <a class="@activeIf("Customer", "AddNewCustomers")" href='@Url.Action("AddNewCustomers", "Customer")'>إدخال بيانات العملاء</a>
                                         </li>
                                         <li>
-                                            <a href='@Url.Action("PreviewSequesteredCustomers", "Customer")'><b>عرض العملاء المحجوز عليهم احتياطياً</b></a>
+                                            <a class="@activeIf("Customer", "PreviewSequesteredCustomers")" href='@Url.Action("PreviewSequesteredCustomers", "Customer")'>العملاء المحجوز عليهم احتياطياً</a>
                                         </li>
                                     </ul>
                                     <!-- /.nav-second-level -->
@@ -261,37 +245,56 @@
                             if (User.IsInRole("admin"))
                             {
                                 <li>
+                                    <a href="#"><i class="fa fa-file-text-o fa-fw"></i> القرارات<span class="fa arrow"></span></a>
+                                    <ul class="nav nav-second-level">
+                                        <li>
+                                            <a class="@activeIf("DecisionImport", "Index")" href='@Url.Action("Index", "DecisionImport")'>إدارة ملفات القرارات</a>
+                                        </li>
+                                        <li>
+                                            <a class="@activeIf("DecisionImport", "Logs")" href='@Url.Action("Logs", "DecisionImport")'>سجل العمليات والإحصائيات</a>
+                                        </li>
+                                        @if (User.IsInRole(ReservationPro.Security.SuperAdmin.Role))
+                                        {
+                                            <li>
+                                                <a class="@activeIf("SuperAdmin", "Index")" href='@Url.Action("Index", "SuperAdmin")'>لوحة دارسوفت</a>
+                                            </li>
+                                        }
+                                    </ul>
+                                    <!-- /.nav-second-level -->
+                                </li>
+                                <li>
                                     <a href="#"><i class="fa fa-users fa-fw"></i> المستخدمين<span class="fa arrow"></span></a>
                                     <ul class="nav nav-second-level">
                                         <li>
-                                            <a href='@Url.Action("ListUsers", "Administration")'><b>إدارة المستخدمين</b></a>
+                                            <a class="@activeIf("Administration", "ListUsers")" href='@Url.Action("ListUsers", "Administration")'>إدارة المستخدمين</a>
                                         </li>
                                         <li>
-                                            <a href='@Url.Action("Register", "Account")'><b>إضافة مستخدم جديد</b></a>
+                                            <a class="@activeIf("Account", "Register")" href='@Url.Action("Register", "Account")'>إضافة مستخدم جديد</a>
                                         </li>
                                         <li>
-                                            <a href='@Url.Action("ListRoles", "Administration")'><b>إدارة الصلاحيات</b></a>
+                                            <a class="@activeIf("Administration", "ListRoles")" href='@Url.Action("ListRoles", "Administration")'>إدارة الصلاحيات</a>
                                         </li>
                                     </ul>
                                     <!-- /.nav-second-level -->
                                 </li>
                             }
-                        }
-                        @if (isUserSignedIn)
-                        {
-                            <li>
+                            <li class="@activeIf("Account", "ChangePassword")">
                                 <a href='@Url.Action("ChangePassword","Account")'><i class="fa fa-key fa-fw"></i> تغيير كلمة المرور</a>
                             </li>
                             <li>
                                 <a onclick="event.preventDefault(); document.getElementById('logoutForm').submit();" href="#"><i class="fa fa-sign-out fa-fw"></i> تسجيل خروج</a>
                             </li>
- }
+                        }
                         else
                         {
                             <li>
-                                <a href='@Url.Action("Login","Account")'><i class="fa fa-building-o fa-fw"></i>تسجيل دخول</a>
+                                <a href='@Url.Action("Login","Account")'><i class="fa fa-sign-in fa-fw"></i> تسجيل دخول</a>
                             </li>
-}
+                        }
+                        <li class="sidebar-footer">
+                            <a class="footer-logo-link" href="https://www.darsoft.net" target="_blank" rel="noopener noreferrer" title="Darsoft - darsoft.net"><img class="footer-logo" src="~/Content/darsoft/darsoft-logo-white.png" alt="Darsoft" /></a>
+                            Copyright © All rights reserved @(DateTime.Now.Year)<br />Developed by <a href="https://www.darsoft.net" target="_blank" rel="noopener noreferrer">Darsoft Company</a>
+                        </li>
                     </ul>
                 </div>
                 <!-- /.sidebar-collapse -->
@@ -299,75 +302,52 @@
             <!-- /.navbar-static-side -->
         </nav>
 
-        <div id="page-wrapper" dir="rtl" style="background-color:#002a4f;">
+        <div id="page-wrapper" dir="rtl">
             <div class="container-fluid" dir="rtl">
-
-                <div class="row">
-                    <div class="col-lg-12">
-                        <div class="table-responsive">
-                            <table class="table table-hover" dir="rtl">
-                                <tr>
-                                    <td class="col-lg-12">
-                                        <img src="../../Content/slide.jpg" alt="" title="" width="100%" height="200px" />
-                                    </td>
-                                </tr>
-                            </table>
-
-                            @*<img src="~/Content/11.jpg" />*@
-
-
-
-                        </div>
-                    </div>
-                </div>
-
-
-                @*<div class="row">
-                        <div class="col-md-12" style="margin-right:-13px">
-
-                        </div>
-                    </div>*@
-
-                @*<div class="row">
-                        <div class="col-lg-12">
-
-                        </div>
-
-
-                    </div>*@
-
-                <!-- /.row -->
-
 
                 @RenderBody()
 
-
-                <!-- /#page-wrapper -->
+                <footer class="ds-page-footer" dir="ltr">
+                    <span class="ds-version-badge">CustomerChecker®</span>
+                    <span class="ds-copyright">Copyright ©@(DateTime.Now.Year). All Rights Reserved By <a href="https://www.darsoft.net" target="_blank" rel="noopener noreferrer">www.darsoft.net</a></span>
+                </footer>
 
             </div>
         </div>
-
+        <!-- /#page-wrapper -->
 
     </div>
     <!-- /#wrapper -->
     <!-- jQuery -->
-    <script src="~/Scripts/jquery/jquery.min.js"></script>
-    <script src="~/Scripts/jquery.unobtrusive-ajax.min.js"></script>
+    <script src="~/Scripts/jquery/jquery.min.js" asp-append-version="true"></script>
+    <script src="~/Scripts/jquery.unobtrusive-ajax.min.js" asp-append-version="true"></script>
     <!-- jQuery-UI -->
-    <script src="~/Scripts/jquery-ui/jquery-ui.min.js"></script>
+    <script src="~/Scripts/jquery-ui/jquery-ui.min.js" asp-append-version="true"></script>
 
-    <script src="~/Scripts/bootstrap/js/bootstrap.min.js"></script>
-    <script src="~/Scripts/metisMenu/metisMenu.min.js"></script>
+    <script src="~/Scripts/bootstrap/js/bootstrap.min.js" asp-append-version="true"></script>
+    <script src="~/Scripts/metisMenu/metisMenu.min.js" asp-append-version="true"></script>
 
-    <script src="~/Scripts/raphael/raphael.min.js"></script>
-    <script src="~/Scripts/morrisjs/morris.min.js"></script>
-    <script src="~/Scripts/sb-admin-2.min.js"></script>
-    <script src="~/Scripts/datatables/js/jquery.dataTables.min.js"></script>
-    <script src="~/Scripts/datatables-plugins/dataTables.bootstrap.min.js"></script>
-    <script src="~/Scripts/datatables-responsive/dataTables.responsive.js"></script>
-    <script src="~/Scripts/select2.min.js"></script>
+    <script src="~/Scripts/raphael/raphael.min.js" asp-append-version="true"></script>
+    <script src="~/Scripts/morrisjs/morris.min.js" asp-append-version="true"></script>
+    <script src="~/Scripts/sb-admin-2.min.js" asp-append-version="true"></script>
+    <script src="~/Scripts/datatables/js/jquery.dataTables.min.js" asp-append-version="true"></script>
+    <script src="~/Scripts/datatables-plugins/dataTables.bootstrap.min.js" asp-append-version="true"></script>
+    <script src="~/Scripts/datatables-responsive/dataTables.responsive.js" asp-append-version="true"></script>
+    <script src="~/Scripts/select2.min.js" asp-append-version="true"></script>
 
-    <script>$('select').select2();</script>
+    <script>$('select').select2({ width: '100%' });</script>
+    <script src="~/Scripts/darsoft-app.js" asp-append-version="true"></script>
+    <script>
+        // CSRF: every non-GET jQuery AJAX call sends the antiforgery token (the DeleteModal form above renders it)
+        $.ajaxSetup({
+            beforeSend: function (xhr, settings) {
+                if (!/^(GET|HEAD|OPTIONS)$/i.test(settings.type)) {
+                    var token = $('input[name="__RequestVerificationToken"]').first().val();
+                    if (token) xhr.setRequestHeader('RequestVerificationToken', token);
+                }
+            }
+        });
+    </script>
     @RenderSection("Scripts", false)
     <script>
         let DeleteData = function (Id, action) {
