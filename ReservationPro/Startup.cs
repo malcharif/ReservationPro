@@ -21,6 +21,7 @@ namespace ReservationPro
         {
             Configuration = configuration;
             SKBConfiguration.isProduction = env.IsProduction();
+            ReservationPro.Models.SqlCompat.Configure(configuration);
         }
 
         public IConfiguration Configuration { get; }
@@ -38,7 +39,7 @@ namespace ReservationPro
             {
                 services.AddDbContext<AppDbContext>(options =>
                  options.UseSqlServer(
-                     Configuration.GetConnectionString("CustomerCheckerAppDbConnection")).UseLazyLoadingProxies());
+                     Configuration.GetConnectionString("CustomerCheckerAppDbConnection"), o => o.Apply()).UseLazyLoadingProxies());
             }
             else
             {

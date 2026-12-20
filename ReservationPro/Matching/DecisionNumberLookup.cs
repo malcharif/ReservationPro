@@ -75,7 +75,7 @@ WHERE lp.OriginalLegalPersonId IN (" + string.Join(",", chunk) + ")";
         }
 
         private static string PersonSql(string where, string kind, string originalIdExpr) => @"
-SELECT " + kind + @" AS Kind, " + originalIdExpr + @" AS OriginalId, CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName) AS Name, CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END AS Number
+SELECT " + kind + @" AS Kind, " + originalIdExpr + @" AS OriginalId, LTRIM(RTRIM(REPLACE(CONCAT(p.FirstName, ' ', p.FatherName, ' ', p.LastName), '  ', ' '))) AS Name, CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END AS Number
 FROM Person p
 JOIN RequesterDetail rd ON rd.PersonId = p.PersonId
 JOIN DesisionSequesterDetailsElements el ON el.RequesterDetailId = rd.RequesterDetailId
@@ -84,7 +84,7 @@ LEFT JOIN DecisionType dt ON dt.DecisionTypeId = e.DecisionTypeId
 LEFT JOIN MarkType mt ON mt.MarkTypeId = e.MarkTypeId
 WHERE " + where + @"
 UNION ALL
-SELECT " + kind + @", " + originalIdExpr + @", CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName), CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END
+SELECT " + kind + @", " + originalIdExpr + @", LTRIM(RTRIM(REPLACE(CONCAT(p.FirstName, ' ', p.FatherName, ' ', p.LastName), '  ', ' '))), CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END
 FROM Person p
 JOIN PersonLegalPersons plp ON plp.PersonId = p.PersonId
 JOIN RequesterDetail rd ON rd.PersonLegalPersonId = plp.PersonLegalPersonId
@@ -94,7 +94,7 @@ LEFT JOIN DecisionType dt ON dt.DecisionTypeId = e.DecisionTypeId
 LEFT JOIN MarkType mt ON mt.MarkTypeId = e.MarkTypeId
 WHERE " + where + @"
 UNION ALL
-SELECT " + kind + @", " + originalIdExpr + @", CONCAT_WS(' ', p.FirstName, p.FatherName, p.LastName), CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END
+SELECT " + kind + @", " + originalIdExpr + @", LTRIM(RTRIM(REPLACE(CONCAT(p.FirstName, ' ', p.FatherName, ' ', p.LastName), '  ', ' '))), CASE WHEN COALESCE(dt.ArabicName, mt.ArabicName) IS NULL THEN e.Number ELSE CONCAT(e.Number, ' (', RTRIM(LTRIM(COALESCE(dt.ArabicName, mt.ArabicName))), ')') END
 FROM Person p
 JOIN DeterminedMoneyPerson dmp ON dmp.PersonId = p.PersonId
 JOIN RequesterDetail rd ON rd.DeterminedMoneyPersonId = dmp.DeterminedMoneyPersonId

@@ -156,7 +156,7 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261217151303_Dec2026SearchImportMatching'
 )
 BEGIN
-    IF COL_LENGTH(N'[dbo].[Person]', N'FirstLastName') IS NULL EXEC(N'ALTER TABLE [dbo].[Person] ADD [FirstLastName] AS CONCAT_WS(Space(1), FirstName, LastName) PERSISTED');
+    IF COL_LENGTH(N'[dbo].[Person]', N'FirstLastName') IS NULL EXEC(N'ALTER TABLE [dbo].[Person] ADD [FirstLastName] AS LTRIM(RTRIM(CONCAT(FirstName, Space(1), LastName))) PERSISTED');
 END;
 
 IF NOT EXISTS (

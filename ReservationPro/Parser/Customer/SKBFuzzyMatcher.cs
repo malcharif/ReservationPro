@@ -46,7 +46,7 @@ namespace ReservationPro.Parser.Customer
             // wait for 1 hour -- timeout used for command execution: 1. https://stackoverflow.com/a/47313244 2. https://docs.microsoft.com/en-us/dotnet/api/system.data.sqlclient.sqlcommand.commandtimeout
             var commandTimeoutTimespan = TimeSpan.FromHours(1);
             appDbOptionsBuilder.UseSqlServer(
-                   configuration.GetConnectionString("CustomerCheckerAppDbConnection"), sqlServerOptions => sqlServerOptions.CommandTimeout((int)commandTimeoutTimespan.TotalSeconds)).UseLazyLoadingProxies();
+                   configuration.GetConnectionString("CustomerCheckerAppDbConnection"), sqlServerOptions => ReservationPro.Models.SqlCompat.Apply(sqlServerOptions.CommandTimeout((int)commandTimeoutTimespan.TotalSeconds))).UseLazyLoadingProxies();
             using AppDbContext appDbContext = new AppDbContext(appDbOptionsBuilder.Options);
             appDbContext.Database.SetCommandTimeout(commandTimeoutTimespan);
             var currentRedundantDatabaseInstanceTypeInt = (int)SKBAppConfiguration.GetCurrentRedundantDatabaseInstanceType(configuration); // 1 or 2

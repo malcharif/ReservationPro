@@ -82,7 +82,7 @@ public static class SKBAppConfiguration
 #pragma warning disable
         if (SKBConfiguration.isWindows)
         {
-            options.UseSqlServer(selectedDbConnectionString).UseLazyLoadingProxies();
+            options.UseSqlServer(selectedDbConnectionString, o => ReservationPro.Models.SqlCompat.Apply(o)).UseLazyLoadingProxies();
         } else
         {
             //options.UseNpgsql(selectedDbConnectionString).UseLazyLoadingProxies();

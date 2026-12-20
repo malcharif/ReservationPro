@@ -30,7 +30,7 @@ namespace ReservationPro.Migrations.DataDb
             migrationBuilder.AddColumnIfMissing("provisionallySeizedEntities", "SearchNumbers", "nvarchar(400) NULL");
             migrationBuilder.AddColumnIfMissing("provisionallySeizedEntities", "SearchIndexVersion", "tinyint NULL");
             // exists in production (added by hand in 2021) but was never in a DataDb migration
-            migrationBuilder.AddColumnIfMissing("Person", "FirstLastName", "AS CONCAT_WS(Space(1), FirstName, LastName) PERSISTED");
+            migrationBuilder.AddColumnIfMissing("Person", "FirstLastName", "AS LTRIM(RTRIM(CONCAT(FirstName, Space(1), LastName))) PERSISTED" /* CONCAT_WS needs SQL Server 2017; the bank runs 2014 */);
 
             // importer: "is this decision / detail already in the DB?" (was a table scan per decision)
             migrationBuilder.CreateIndexIfMissing("IX_provisionallySeizedEntities_ProvisionallySeizedEntityOriginalId", "provisionallySeizedEntities", "[ProvisionallySeizedEntityOriginalId]");

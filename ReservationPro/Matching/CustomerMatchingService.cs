@@ -410,7 +410,7 @@ namespace ReservationPro.Matching
         public static AppDbContext CreateAppDb(IConfiguration configuration)
         {
             var builder = new DbContextOptionsBuilder<AppDbContext>();
-            builder.UseSqlServer(configuration.GetConnectionString("CustomerCheckerAppDbConnection"), o => o.CommandTimeout(600));
+            builder.UseSqlServer(configuration.GetConnectionString("CustomerCheckerAppDbConnection"), o => o.CommandTimeout(600).Apply());
             return new AppDbContext(builder.Options);
         }
 

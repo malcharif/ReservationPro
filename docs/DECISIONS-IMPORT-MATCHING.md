@@ -99,6 +99,7 @@
 | `ImportMaxAttempts` | `5` | عدد محاولات إدخال ملف فاشل قبل التوقف عنه |
 | `ScanDirectories` | — | مصفوفة JSON لمجلدات إضافية تُفحص بحثاً عن ملفات قرارات |
 | `MatchingEngine` | `InApp` | `SqlClr` للعودة للإجراء القديم |
+| `SqlCompatibilityLevel` | `120` | قاعدة بيانات البنك SQL Server 2014. يمنع النظام من استخدام أوامر SQL الأحدث (OPENJSON، CONCAT_WS...). غيّره إلى 130 أو أكثر فقط بعد ترقية SQL Server |
 
 المجلدات التي تُفحص دائماً: `SKB_IO/input`، `SKB_IO/input/manual` (رفع الأدمن)، و `DownloadBackupDirectory`.
 
