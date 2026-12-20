@@ -35,12 +35,12 @@
    ```
    السكربت:
    - يوقف مجمع تطبيقات هذا الموقع فقط،
-   - يجد مجلد الموقع تلقائياً من IIS (المجلد الذي فيه `ReservationPro.dll`، على سيرفر البنك `C:\inetpub\wwwroot\skb`)،
-   - يعيد تسمية المجلد الحالي إلى `skb_backup_<التاريخ>` (لا يحذف شيئاً)،
+   - يجد مجلد الموقع تلقائياً من IIS (المجلد الذي فيه `ReservationPro.dll`، على سيرفر البنك `C:\inetpub\wwwroot\SKBCustomerChecker`)،
+   - يعيد تسمية المجلد الحالي إلى `SKBCustomerChecker_backup_<التاريخ>` (لا يحذف شيئاً)،
    - ينسخ النسخة الجديدة بنفس الصلاحيات،
-   - يعيد من النسخة القديمة: `appsettings.json` و `appsettings.Production.json` ومجلد `SKB_IO`،
+   - ينسخ من النسخة القديمة `appsettings.json` و `appsettings.Production.json`، **وينقل** (لا ينسخ) مجلد `SKB_IO` فلا يحتاج مساحة إضافية،
    - يشغّل الموقع.
-   ليحدد المسار بنفسه أضف مثلاً `-SitePath 'C:\inetpub\wwwroot\skb'`. السكربت يطبع المسار الذي اختاره قبل أي تغيير.
+   ليحدد المسار بنفسه أضف مثلاً `-SitePath 'C:\inetpub\wwwroot\SKBCustomerChecker'`. السكربت يطبع المسار الذي اختاره قبل أي تغيير.
 5. **ادخل بحساب `darsoft`** بكلمة السر التي وضعتها، ثم **احذف** سطر `SuperAdmin__Password` من `web.config` في مجلد الموقع. الحساب يبقى، وكلمة السر محفوظة بقاعدة البيانات.
 6. ادخل إلى **إدارة ملفات القرارات** (`/DecisionImport`) واضغط **إعادة مطابقة كل العملاء** مرة واحدة.
 7. افتح **سجل العمليات** (`/DecisionImport/Logs`) وتأكد أن السحب التلقائي "شغّال" بعد 10 دقائق.
@@ -55,8 +55,9 @@
 
 ```powershell
 Stop-WebAppPool '<اسم المجمع>'
-Rename-Item 'C:\inetpub\wwwroot\skb' 'skb_new'
-Rename-Item 'C:\inetpub\wwwroot\skb_backup_<التاريخ>' 'skb'
+Move-Item 'C:\inetpub\wwwroot\SKBCustomerChecker\SKB_IO' 'C:\inetpub\wwwroot\SKBCustomerChecker_backup_<التاريخ>\SKB_IO'
+Rename-Item 'C:\inetpub\wwwroot\SKBCustomerChecker' 'SKBCustomerChecker_new'
+Rename-Item 'C:\inetpub\wwwroot\SKBCustomerChecker_backup_<التاريخ>' 'SKBCustomerChecker'
 Start-WebAppPool '<اسم المجمع>'
 ```
 يطبع السكربت هذا الأمر جاهزاً باسم المجمع والتاريخ الصحيحين في نهاية التنصيب. إذا لزم التراجع عن تحديث قاعدة البيانات أيضاً، استرجع النسخة الاحتياطية من الخطوة 1.

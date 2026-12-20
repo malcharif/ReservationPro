@@ -6,7 +6,7 @@
   - stops only this site's application pool,
   - renames the current folder to <folder>_backup_<date> (nothing is deleted),
   - copies the new build into a fresh folder with the same name and the same permissions,
-  - brings back from the backup: appsettings.json, appsettings.Production.json and the SKB_IO folder,
+  - brings back from the backup: appsettings.json and appsettings.Production.json (copied) and the SKB_IO folder (moved),
   - optionally sets the Darsoft super admin password for the first start,
   - starts the application pool again.
   Rollback: stop the pool, rename the new folder away and rename the backup folder back.
@@ -75,6 +75,7 @@ for ($i = 0; $i -lt 60 -and (Get-WebAppPoolState -Name $AppPool).Value -ne 'Stop
 Start-Sleep -Seconds 3
 
 $moved = $false
+$skbMoved = $false
 try {
     Rename-Item -Path $SitePath -NewName (Split-Path $backup -Leaf)
     $moved = $true
@@ -96,11 +97,12 @@ try {
         Copy-Item (Join-Path $SitePath 'appsettings.TEMPLATE.json') (Join-Path $SitePath 'appsettings.json')
         Write-Warning 'No appsettings.json in the old folder: copied the template. Fill in the connection strings and the API user before using the site.'
     }
+    # SKB_IO can be many GB: MOVE it (same disk, instant, no extra space) instead of copying it
     $skb = Join-Path $backup 'SKB_IO'
     if (Test-Path $skb) {
-        robocopy $skb (Join-Path $SitePath 'SKB_IO') /E /NFL /NDL /NJH /NP | Out-Null
-        if ($LASTEXITCODE -ge 8) { throw "Copy of SKB_IO failed (robocopy $LASTEXITCODE)" }
-        Write-Host 'Kept SKB_IO'
+        Move-Item -Path $skb -Destination (Join-Path $SitePath 'SKB_IO')
+        $skbMoved = $true
+        Write-Host 'Moved SKB_IO into the new folder'
     }
 
     if ($SuperAdminPassword) {
@@ -121,6 +123,7 @@ catch {
     Write-Warning "Deployment failed: $($_.Exception.Message)"
     if ($moved) {
         Write-Warning 'Restoring the previous version...'
+        if ($skbMoved) { Move-Item (Join-Path $SitePath 'SKB_IO') (Join-Path $backup 'SKB_IO') }
         if (Test-Path $SitePath) { Rename-Item $SitePath "$(Split-Path $SitePath -Leaf)_failed_$stamp" }
         Rename-Item $backup (Split-Path $SitePath -Leaf)
     }
@@ -133,4 +136,4 @@ Remove-Item (Join-Path $SitePath 'app_offline.htm') -ErrorAction SilentlyContinu
 Start-WebAppPool -Name $AppPool
 Write-Host ''
 Write-Host "Done. New version in $SitePath, previous version in $backup"
-Write-Host "Rollback: Stop-WebAppPool '$AppPool'; Rename-Item '$SitePath' '$(Split-Path $SitePath -Leaf)_new'; Rename-Item '$backup' '$(Split-Path $SitePath -Leaf)'; Start-WebAppPool '$AppPool'"
+Write-Host "Rollback: Stop-WebAppPool '$AppPool'; Move-Item '$SitePath\SKB_IO' '$backup\SKB_IO'; Rename-Item '$SitePath' '$(Split-Path $SitePath -Leaf)_new'; Rename-Item '$backup' '$(Split-Path $SitePath -Leaf)'; Start-WebAppPool '$AppPool'"
