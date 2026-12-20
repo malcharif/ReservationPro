@@ -31,6 +31,7 @@
    `Get-FileHash .\app\ReservationPro.dll -Algorithm SHA256` وقارنها مع `SHA256SUMS.txt`.
 4. **التنصيب**: افتح PowerShell **كمسؤول (Run as Administrator)** داخل مجلد الحزمة ونفّذ:
    ```powershell
+   Get-ChildItem -Recurse | Unblock-File   # الملفات نازلة من الإنترنت: بدون هالسطر Windows بيسأل "Do you want to run" وبيبين السكربت كأنو عالق
    powershell -ExecutionPolicy Bypass -File .\Deploy-ReservationPro.ps1 -SuperAdminPassword 'كلمة-سر-قوية-لحساب-دارسوفت'
    ```
    السكربت:
