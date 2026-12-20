@@ -45,8 +45,25 @@ namespace ReservationPro.Security
             _logger = logger;
         }
 
-        public async Task StartAsync(CancellationToken cancellationToken)
+        public Task StartAsync(CancellationToken cancellationToken)
         {
+            // in the background, with retries: the database may not be reachable yet when IIS starts the site
+            _ = Task.Run(async () =>
+            {
+                for (var attempt = 1; attempt <= 10 && !_stopping.IsCancellationRequested; attempt++)
+                {
+                    if (await SeedAsync()) return;
+                    try { await Task.Delay(TimeSpan.FromSeconds(30), _stopping.Token); } catch (OperationCanceledException) { return; }
+                }
+            });
+            return Task.CompletedTask;
+        }
+
+        private readonly CancellationTokenSource _stopping = new CancellationTokenSource();
+
+        private async Task<bool> SeedAsync()
+        {
+            var cancellationToken = _stopping.Token;
             try
             {
                 using var scope = _services.CreateScope();
@@ -68,7 +85,7 @@ namespace ReservationPro.Security
                     if (string.IsNullOrWhiteSpace(password))
                     {
                         _logger.LogWarning("[SuperAdmin] account '{User}' does not exist and SuperAdmin:Password is not set: not created", userName);
-                        return;
+                        return true;
                     }
                     var branchId = int.TryParse(_configuration["SuperAdmin:BranchID"], out var b) ? b
                         : await db.BranchesTbls.OrderBy(x => x.BranchID).Select(x => x.BranchID).FirstOrDefaultAsync(cancellationToken);
@@ -84,7 +101,7 @@ namespace ReservationPro.Security
                     if (!created.Succeeded)
                     {
                         _logger.LogError("[SuperAdmin] could not create '{User}': {Errors}", userName, string.Join("; ", created.Errors.Select(e => e.Description)));
-                        return;
+                        return true;
                     }
                     _logger.LogInformation("[SuperAdmin] account '{User}' created", userName);
                 }
@@ -102,11 +119,17 @@ namespace ReservationPro.Security
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "[SuperAdmin] seeding failed");
+                _logger.LogError(ex, "[SuperAdmin] seeding failed (will retry)");
+                return false;
             }
+            return true;
         }
 
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            _stopping.Cancel();
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>
