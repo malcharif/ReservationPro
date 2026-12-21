@@ -21,7 +21,9 @@ using System.Globalization;
 
 namespace ReservationPro.Controllers
 {
-    [Authorize]
+    // Search pages are open to branch staff without a login (see the
+    // PublicSearch policy in Startup); changing data still needs a login.
+    [Authorize(Policy = "PublicSearch")]
     public class HomeController : Controller
     {
         private readonly ILogger<HomeController> _logger;
@@ -705,6 +707,7 @@ namespace ReservationPro.Controllers
 
         /// Mark Decision As Executed By Bank Employee (seen, executed, dealt with, etc...)
         [HttpPost]
+        [Authorize]
         [ValidateAntiForgeryToken]
         public EmptyResult MarkDecisionAsExecuted(string decisionOriginalId, bool isDecisionExecuted)
         {

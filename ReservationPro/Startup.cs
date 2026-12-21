@@ -107,6 +107,16 @@ namespace ReservationPro
                 options.ValidationInterval = TimeSpan.FromMinutes(5);
             });
 
+            // Branch staff search without logging in, as in the old version
+            // (read-only search and details pages only). Set
+            // SKBApp:AllowAnonymousSearch=false to require a login again.
+            var allowAnonymousSearch = Configuration.GetValue("SKBApp:AllowAnonymousSearch", true);
+            services.AddAuthorization(options =>
+            {
+                options.AddPolicy("PublicSearch", policy => policy.RequireAssertion(ctx =>
+                    allowAnonymousSearch || (ctx.User?.Identity?.IsAuthenticated ?? false)));
+            });
+
             // (AddSession removed: session state was registered but never used,
             // and UseSession was never called.)
         }

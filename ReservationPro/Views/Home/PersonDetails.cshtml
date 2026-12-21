@@ -122,7 +122,7 @@
                                     <td><a href='@Url.Action("DecisionDetails", "Home", new { decisionId = checkboxProvisionallySeizedEntityId })'>عرض التفاصيل</a></td>
                                     <td>
                                         <label for="checkbox-@checkboxProvisionallySeizedEntityId"></label>
-                                        <input type="checkbox" name="checkbox-1" id="checkbox-@checkboxProvisionallySeizedEntityId" decisionOriginalId="@checkboxProvisionallySeizedEntityOriginalId" checked="@checkboxIsDecisionExecuted" @(checkboxIsDecisionExecuted ? "disabled" : "")>
+                                        <input type="checkbox" name="checkbox-1" id="checkbox-@checkboxProvisionallySeizedEntityId" decisionOriginalId="@checkboxProvisionallySeizedEntityOriginalId" checked="@checkboxIsDecisionExecuted" @(checkboxIsDecisionExecuted || User.Identity?.IsAuthenticated != true ? "disabled" : "")>
                                     </td>
                                 </tr>
                             }
