@@ -36,5 +36,13 @@ namespace ReservationPro.Tests
             Assert.Equal(300, job.ResultsForDisplay(300).Count);
             Assert.All(job.ResultsForDisplay(300).Take(10), r => Assert.Equal(ImportStatus.Imported, r.Status));
         }
+
+        [Fact]
+        public async Task A_file_deleted_before_it_is_read_is_not_a_failure()
+        {
+            var importer = new DecisionImporter(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            var r = await importer.ImportFileAsync(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "missing_" + System.Guid.NewGuid() + ".txt"), "scan:test", false, CancellationToken.None);
+            Assert.Equal(ImportStatus.Missing, r.Status);
+        }
     }
 }

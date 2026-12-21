@@ -194,7 +194,7 @@ namespace ReservationPro.Parser
                             job.FilesTotal = total;
                             job.AddResult(r);
                         }, ct);
-                    job.Message = $"{results.Count} ملف: {results.Count(r => r.Status == ImportStatus.Imported)} أُدخل، {results.Count(r => r.Status == ImportStatus.AlreadyImported)} مُدخل سابقاً، {results.Count(r => r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid || r.Status == ImportStatus.GaveUp)} بمشاكل";
+                    job.Message = $"{results.Count} ملف: {results.Count(r => r.Status == ImportStatus.Imported)} أُدخل، {results.Count(r => r.Status == ImportStatus.AlreadyImported)} مُدخل سابقاً، {results.Count(r => r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid || r.Status == ImportStatus.GaveUp)} بمشاكل" + (results.Any(r => r.Status == ImportStatus.Missing) ? $"، {results.Count(r => r.Status == ImportStatus.Missing)} حُذف قبل قراءته (ملفات قديمة، ليس خطأ)" : "");
                     if (results.Any(r => r.HasNewData))
                     {
                         job.Match = await CustomerMatchingService.RunAsync(_configuration, _logger, MatchScope.Incremental, true, ct);

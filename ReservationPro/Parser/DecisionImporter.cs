@@ -21,6 +21,8 @@ namespace ReservationPro.Parser
         Invalid,
         Failed,
         GaveUp,
+        /// listed by a scan but deleted before it was read (old files removed by the retention cleanup): not an error
+        Missing,
     }
 
     public sealed class ImportResult
@@ -49,6 +51,7 @@ namespace ReservationPro.Parser
             ImportStatus.Invalid => "ملف غير صالح",
             ImportStatus.Failed => "فشل",
             ImportStatus.GaveUp => "فشل متكرر - يحتاج مراجعة",
+            ImportStatus.Missing => "حُذف قبل قراءته (ملف قديم)",
             _ => Status.ToString(),
         };
     }
@@ -125,7 +128,7 @@ namespace ReservationPro.Parser
         /// Admin log line for an import (files already imported or given up are not logged again on every scan).
         private void WriteLog(ImportResult result, string source, DateTimeOffset started)
         {
-            if (result.Status == ImportStatus.GaveUp) return;
+            if (result.Status == ImportStatus.GaveUp || result.Status == ImportStatus.Missing) return;
             if (result.Status == ImportStatus.AlreadyImported && !(source ?? "").StartsWith("upload:")) return;
             var entry = new SyncLog
             {
@@ -169,7 +172,8 @@ namespace ReservationPro.Parser
             var fileInfo = new FileInfo(path);
             if (!fileInfo.Exists)
             {
-                result.Status = ImportStatus.Failed;
+                // a long scan lists the files first: old ones can be removed by the daily retention cleanup meanwhile
+                result.Status = ImportStatus.Missing;
                 result.Error = "الملف غير موجود";
                 return result;
             }
