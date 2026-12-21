@@ -136,13 +136,20 @@
         </table>
     </div>
 
-    @if (Model.SelectedJob != null && Model.SelectedJob.Results.Any())
+    @if (Model.SelectedJob != null && Model.SelectedJob.ResultsCount > 0)
     {
+        var shownResults = Model.SelectedJob.ResultsForDisplay(300);
+        var totalResults = Model.SelectedJob.ResultsCount;
         <div class="panel panel-default">
-            <div class="panel-heading">تفاصيل العملية #@Model.SelectedJob.Id</div>
+            <div class="panel-heading">تفاصيل العملية #@Model.SelectedJob.Id
+                @if (totalResults > shownResults.Count)
+                {
+                    <small>(يظهر @shownResults.Count من أصل @totalResults ملف: المشاكل أولاً ثم الملفات التي أضافت بيانات)</small>
+                }
+            </div>
             <table class="table table-striped table-condensed">
                 <tr><th>الملف</th><th>النتيجة</th><th>قرارات في الملف</th><th>جديدة</th><th>موجودة</th><th>تفاصيل مضافة</th><th>المدة</th><th>خطأ</th></tr>
-                @foreach (var r in Model.SelectedJob.Results.ToList().OrderByDescending(r => r.Status == ImportStatus.Imported).ThenBy(r => r.Status))
+                @foreach (var r in shownResults)
                 {
                     <tr class="@(r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid || r.Status == ImportStatus.GaveUp ? "danger" : "")">
                         <td><small>@r.FileName</small></td>

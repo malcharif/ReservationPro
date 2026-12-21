@@ -50,13 +50,47 @@ namespace ReservationPro.Parser
         public int FilesTotal { get; set; }
         public int FilesDone { get; set; }
         public string Message { get; set; }
-        public List<ImportResult> Results { get; } = new List<ImportResult>();
+        // The job thread adds results while admin pages (refreshing every 5 s) read them:
+        // every access goes through the lock, and pages only get copies.
+        private readonly List<ImportResult> _results = new List<ImportResult>();
+        private long _inserted, _addedDetails, _skippedExisting, _parsed;
+
+        public void AddResult(ImportResult r)
+        {
+            if (r == null) return;
+            lock (_results)
+            {
+                _results.Add(r);
+                _inserted += r.Inserted;
+                _addedDetails += r.AddedDetails;
+                _skippedExisting += r.SkippedExisting;
+                _parsed += r.Parsed;
+            }
+        }
+
+        /// Copy of all results (safe while the job is still running).
+        public List<ImportResult> Results { get { lock (_results) return _results.ToList(); } }
+
+        public int ResultsCount { get { lock (_results) return _results.Count; } }
+
+        /// Results to show on a page: problems first, then files that added data, then the rest, at most <paramref name="max"/>.
+        public List<ImportResult> ResultsForDisplay(int max)
+        {
+            var all = Results;
+            return all
+                .OrderBy(r => r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid || r.Status == ImportStatus.GaveUp ? 0
+                              : r.Status == ImportStatus.Imported ? 1 : 2)
+                .ThenBy(r => r.Status)
+                .Take(max)
+                .ToList();
+        }
+
         public MatchRunStats Match { get; set; }
 
-        public long Inserted => Results.Sum(r => r.Inserted);
-        public long AddedDetails => Results.Sum(r => r.AddedDetails);
-        public long SkippedExisting => Results.Sum(r => r.SkippedExisting);
-        public long Parsed => Results.Sum(r => r.Parsed);
+        public long Inserted { get { lock (_results) return _inserted; } }
+        public long AddedDetails { get { lock (_results) return _addedDetails; } }
+        public long SkippedExisting { get { lock (_results) return _skippedExisting; } }
+        public long Parsed { get { lock (_results) return _parsed; } }
 
         public string StateArabic => State switch
         {
@@ -141,7 +175,7 @@ namespace ReservationPro.Parser
                 {
                     job.FilesTotal = 1;
                     var r = await importer.ImportFileAsync(job.FilePath, "upload:" + job.RequestedBy, job.Force, ct);
-                    job.Results.Add(r);
+                    job.AddResult(r);
                     job.FilesDone = 1;
                     job.Message = r.StatusArabic + (string.IsNullOrEmpty(r.Error) ? "" : " - " + r.Error);
                     if (r.HasNewData)
@@ -158,7 +192,7 @@ namespace ReservationPro.Parser
                         {
                             job.FilesDone = done;
                             job.FilesTotal = total;
-                            lock (job.Results) job.Results.Add(r);
+                            job.AddResult(r);
                         }, ct);
                     job.Message = $"{results.Count} ملف: {results.Count(r => r.Status == ImportStatus.Imported)} أُدخل، {results.Count(r => r.Status == ImportStatus.AlreadyImported)} مُدخل سابقاً، {results.Count(r => r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid || r.Status == ImportStatus.GaveUp)} بمشاكل";
                     if (results.Any(r => r.HasNewData))
@@ -195,7 +229,7 @@ namespace ReservationPro.Parser
                         else
                         {
                             var r = await importer.ImportFileAsync(path, "refetch:" + job.RequestedBy, force: true, ct);
-                            lock (job.Results) job.Results.Add(r);
+                            job.AddResult(r);
                             if (r.Status == ImportStatus.Failed || r.Status == ImportStatus.Invalid) failures++;
                             newData |= r.HasNewData;
                         }
